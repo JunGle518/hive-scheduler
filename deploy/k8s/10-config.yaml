@@ -1,0 +1,57 @@
+# ConfigMap for non-secret configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hive-scheduler-config
+  namespace: hive-scheduler
+data:
+  # These configs reference Secret-backed env vars via ${VAR} expansion.
+  api.yaml: |
+    app:
+      name: gateway
+      port: 8080
+    jwt:
+      secret: "${JWT_SECRET}"
+      expiry: 24h
+    rate_limit:
+      enabled: true
+      rps: 1000
+    database:
+      dsn: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/hive_scheduler?parseTime=true&charset=utf8mb4
+      max_open_conns: 100
+      max_idle_conns: 10
+  scheduler.yaml: |
+    app:
+      name: scheduler
+      port: 8080
+    etcd:
+      endpoints:
+        - ${ETCD_HOST}:2379
+    redis:
+      addr: ${REDIS_HOST}:6379
+      password: "${REDIS_PASSWORD}"
+      db: 0
+    mysql:
+      dsn: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/hive_scheduler?parseTime=true&charset=utf8mb4
+  rbac.yaml: |
+    roles:
+      admin:
+        - "*"     # placeholder; operators should pin explicit permissions
+---
+# Secret for sensitive values. Override with sealed-secrets / external-secrets
+# in production deployments.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: hive-scheduler-secrets
+  namespace: hive-scheduler
+type: Opaque
+stringData:
+  JWT_SECRET: "REPLACE_WITH_OPENSSL_RAND_HEX_32"
+  MYSQL_USER: "hive_rw"
+  MYSQL_PASSWORD: "REPLACE_WITH_SECURE_PASSWORD"
+  MYSQL_HOST: "mysql.hive-scheduler.svc.cluster.local"
+  MYSQL_PORT: "3306"
+  REDIS_HOST: "redis.hive-scheduler.svc.cluster.local"
+  REDIS_PASSWORD: ""
+  ETCD_HOST: "etcd.hive-scheduler.svc.cluster.local"

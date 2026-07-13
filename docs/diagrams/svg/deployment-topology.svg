@@ -1,0 +1,320 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <title>蜂巢 - K8s 部署拓扑</title>
+
+  <defs>
+    <linearGradient id="k8s-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#42A5F5"/>
+      <stop offset="100%" stop-color="#1976D2"/>
+    </linearGradient>
+    <linearGradient id="pod-green" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#81C784"/>
+      <stop offset="100%" stop-color="#43A047"/>
+    </linearGradient>
+    <linearGradient id="pod-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#E57373"/>
+      <stop offset="100%" stop-color="#E53935"/>
+    </linearGradient>
+    <linearGradient id="pod-orange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB74D"/>
+      <stop offset="100%" stop-color="#FB8C00"/>
+    </linearGradient>
+    <linearGradient id="pod-purple" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#BA68C8"/>
+      <stop offset="100%" stop-color="#8E24AA"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474F"/>
+    </marker>
+  </defs>
+
+  <rect width="1600" height="1000" fill="#FAFAFA"/>
+
+  <text x="800" y="50" text-anchor="middle" font-size="30" font-weight="900" fill="#263238">
+    蜂巢 · K8s 部署拓扑
+  </text>
+  <text x="800" y="78" text-anchor="middle" font-size="13" fill="#546E7A">
+    Namespace: hive-prod · 3 个工作节点 · HPA 自动扩缩容
+  </text>
+
+  <!-- ====== K8s Cluster 边界 ====== -->
+  <rect x="60" y="110" width="1480" height="800" rx="20" fill="white" stroke="#1976D2" stroke-width="3" stroke-dasharray="8,4"/>
+  <text x="100" y="140" font-size="14" font-weight="700" fill="#1976D2">Kubernetes Cluster (生产)</text>
+
+  <!-- ====== Ingress ====== -->
+  <g transform="translate(700, 160)">
+    <rect width="200" height="50" rx="6" fill="url(#k8s-blue)"/>
+    <text x="100" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="white">Ingress / Nginx</text>
+    <text x="100" y="40" text-anchor="middle" font-size="11" fill="white" opacity="0.9">HTTPS · L7 路由</text>
+  </g>
+
+  <line x1="800" y1="210" x2="800" y2="250" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- ====== Gateway Deployment ====== -->
+  <g transform="translate(100, 250)">
+    <rect width="350" height="120" rx="8" fill="#FFF8E1" stroke="#FB8C00" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#E65100">Deployment: gateway</text>
+    <text x="20" y="42" font-size="11" fill="#5D4037">Replicas: 3 · 资源: 1C2G</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-orange)"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod GW-1</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">限流/鉴权</text>
+    </g>
+    <g transform="translate(125, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-orange)"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod GW-2</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">限流/鉴权</text>
+    </g>
+    <g transform="translate(230, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-orange)"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod GW-3</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">限流/鉴权</text>
+    </g>
+  </g>
+
+  <!-- ====== Scheduler Deployment ====== -->
+  <g transform="translate(625, 250)">
+    <rect width="350" height="120" rx="8" fill="#FFEBEE" stroke="#E53935" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#B71C1C">Deployment: scheduler</text>
+    <text x="20" y="42" font-size="11" fill="#5D4037">Replicas: 3 · 资源: 2C4G · 1 Leader</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-red)"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod Sch-1</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">👑 Leader</text>
+    </g>
+    <g transform="translate(125, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-green)" opacity="0.7"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod Sch-2</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">Follower</text>
+    </g>
+    <g transform="translate(230, 55)">
+      <rect width="95" height="50" rx="4" fill="url(#pod-green)" opacity="0.7"/>
+      <text x="48" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod Sch-3</text>
+      <text x="48" y="38" text-anchor="middle" font-size="9" fill="white">Follower</text>
+    </g>
+  </g>
+
+  <!-- ====== Executor Deployment ====== -->
+  <g transform="translate(1150, 250)">
+    <rect width="370" height="180" rx="8" fill="#E8F5E9" stroke="#43A047" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#1B5E20">Deployment: executor (HPA)</text>
+    <text x="20" y="42" font-size="11" fill="#5D4037">Replicas: 2-20 · 资源: 4C8G</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="75" height="40" rx="4" fill="url(#pod-green)"/>
+      <text x="38" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="white">Pod Ex-1</text>
+      <text x="38" y="32" text-anchor="middle" font-size="8" fill="white">200 Worker</text>
+    </g>
+    <g transform="translate(105, 55)">
+      <rect width="75" height="40" rx="4" fill="url(#pod-green)"/>
+      <text x="38" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="white">Pod Ex-2</text>
+      <text x="38" y="32" text-anchor="middle" font-size="8" fill="white">200 Worker</text>
+    </g>
+    <g transform="translate(190, 55)">
+      <rect width="75" height="40" rx="4" fill="url(#pod-green)"/>
+      <text x="38" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="white">Pod Ex-3</text>
+      <text x="38" y="32" text-anchor="middle" font-size="8" fill="white">200 Worker</text>
+    </g>
+    <g transform="translate(275, 55)">
+      <rect width="75" height="40" rx="4" fill="url(#pod-green)"/>
+      <text x="38" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="white">Pod Ex-N</text>
+      <text x="38" y="32" text-anchor="middle" font-size="8" fill="white">200 Worker</text>
+    </g>
+
+    <g transform="translate(20, 110)">
+      <rect width="330" height="55" rx="4" fill="#C8E6C9" stroke="#43A047"/>
+      <text x="165" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#1B5E20">HPA 自动扩缩容</text>
+      <text x="165" y="40" text-anchor="middle" font-size="10" fill="#5D4037">CPU &gt; 70% 或 队列堆积 &gt; 5000</text>
+    </g>
+  </g>
+
+  <!-- ====== 连接线 (Pod 间) ====== -->
+  <line x1="450" y1="310" x2="625" y2="310" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="535" y="302" text-anchor="middle" font-size="11" fill="#37474F" font-weight="700">gRPC</text>
+
+  <line x1="975" y1="310" x2="1150" y2="310" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1060" y="302" text-anchor="middle" font-size="11" fill="#37474F" font-weight="700">gRPC 派发</text>
+
+  <!-- ====== Monitor ====== -->
+  <g transform="translate(100, 400)">
+    <rect width="350" height="100" rx="8" fill="#ECEFF1" stroke="#546E7A" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#263238">Deployment: monitor</text>
+    <text x="20" y="42" font-size="11" fill="#546E7A">Replicas: 2 · 告警 + 审计</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="145" height="35" rx="4" fill="#CFD8DC"/>
+      <text x="72" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#263238">Pod Mon-1</text>
+    </g>
+    <g transform="translate(175, 55)">
+      <rect width="145" height="35" rx="4" fill="#CFD8DC"/>
+      <text x="72" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#263238">Pod Mon-2</text>
+    </g>
+  </g>
+
+  <!-- ====== Admin ====== -->
+  <g transform="translate(625, 400)">
+    <rect width="350" height="100" rx="8" fill="#F3E5F5" stroke="#8E24AA" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#4A148C">Deployment: admin</text>
+    <text x="20" y="42" font-size="11" fill="#546E7A">Replicas: 2 · 任务 CRUD + 权限</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="145" height="35" rx="4" fill="url(#pod-purple)" opacity="0.85"/>
+      <text x="72" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod Adm-1</text>
+    </g>
+    <g transform="translate(175, 55)">
+      <rect width="145" height="35" rx="4" fill="url(#pod-purple)" opacity="0.85"/>
+      <text x="72" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="white">Pod Adm-2</text>
+    </g>
+  </g>
+
+  <!-- ====== Hive Operator (CRD) ====== -->
+  <g transform="translate(1150, 400)">
+    <rect width="370" height="100" rx="8" fill="#FFF8E1" stroke="#FFA000" stroke-width="2"/>
+    <text x="20" y="25" font-size="14" font-weight="900" fill="#E65100">Hive Operator (CRD)</text>
+    <text x="20" y="42" font-size="11" fill="#5D4037">声明式 API · 自动化运维</text>
+
+    <g transform="translate(20, 55)">
+      <rect width="155" height="35" rx="4" fill="#FFE082"/>
+      <text x="78" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#E65100">HiveTask CRD</text>
+    </g>
+    <g transform="translate(185, 55)">
+      <rect width="165" height="35" rx="4" fill="#FFE082"/>
+      <text x="82" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#E65100">ExecutorPool CRD</text>
+    </g>
+  </g>
+
+  <!-- ====== ConfigMap / Secret ====== -->
+  <g transform="translate(100, 530)">
+    <rect width="700" height="80" rx="8" fill="#FAFAFA" stroke="#90A4AE" stroke-width="2" stroke-dasharray="4,2"/>
+    <text x="20" y="25" font-size="13" font-weight="700" fill="#37474F">ConfigMaps / Secrets</text>
+    <text x="20" y="42" font-size="11" fill="#546E7A">配置即代码 · 密钥管理</text>
+
+    <g transform="translate(20, 50)">
+      <rect width="200" height="22" rx="3" fill="#ECEFF1"/>
+      <text x="100" y="16" text-anchor="middle" font-size="11" fill="#263238">configs/gateway.yaml</text>
+    </g>
+    <g transform="translate(230, 50)">
+      <rect width="200" height="22" rx="3" fill="#ECEFF1"/>
+      <text x="100" y="16" text-anchor="middle" font-size="11" fill="#263238">configs/scheduler.yaml</text>
+    </g>
+    <g transform="translate(440, 50)">
+      <rect width="240" height="22" rx="3" fill="#FFEBEE"/>
+      <text x="120" y="16" text-anchor="middle" font-size="11" fill="#B71C1C">secret: TLS certs / KMS key</text>
+    </g>
+  </g>
+
+  <!-- ====== PVC ====== -->
+  <g transform="translate(820, 530)">
+    <rect width="700" height="80" rx="8" fill="#FAFAFA" stroke="#90A4AE" stroke-width="2" stroke-dasharray="4,2"/>
+    <text x="20" y="25" font-size="13" font-weight="700" fill="#37474F">Persistent Volumes</text>
+    <text x="20" y="42" font-size="11" fill="#546E7A">日志持久化 · 配置存储</text>
+
+    <g transform="translate(20, 50)">
+      <rect width="180" height="22" rx="3" fill="#FFF3E0"/>
+      <text x="90" y="16" text-anchor="middle" font-size="11" fill="#E65100">PVC: executor-logs (100Gi)</text>
+    </g>
+    <g transform="translate(210, 50)">
+      <rect width="180" height="22" rx="3" fill="#FFF3E0"/>
+      <text x="90" y="16" text-anchor="middle" font-size="11" fill="#E65100">PVC: monitor-data (50Gi)</text>
+    </g>
+    <g transform="translate(400, 50)">
+      <rect width="180" height="22" rx="3" fill="#E8F5E9"/>
+      <text x="90" y="16" text-anchor="middle" font-size="11" fill="#1B5E20">StorageClass: ceph-ssd</text>
+    </g>
+  </g>
+
+  <!-- ====== 外部依赖（K8s 外） ====== -->
+  <g transform="translate(60, 670)">
+    <rect width="1480" height="200" rx="20" fill="white" stroke="#546E7A" stroke-width="3" stroke-dasharray="8,4"/>
+    <text x="40" y="30" font-size="14" font-weight="700" fill="#37474F">外部依赖 (云托管服务 / 独立集群)</text>
+
+    <!-- RDS MySQL -->
+    <g transform="translate(40, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#C8E6C9" stroke="#43A047" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#1B5E20">RDS MySQL</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#1B5E20">主 + 2 从</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#1B5E20">半同步复制</text>
+    </g>
+
+    <!-- Redis -->
+    <g transform="translate(240, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#FFCDD2" stroke="#E53935" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#B71C1C">Redis Cluster</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#B71C1C">16 分片</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#B71C1C">100K QPS</text>
+    </g>
+
+    <!-- Etcd -->
+    <g transform="translate(440, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#E65100">Etcd 集群</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#E65100">3 节点</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#E65100">Raft 共识</text>
+    </g>
+
+    <!-- Object Storage -->
+    <g transform="translate(640, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#E1BEE7" stroke="#8E24AA" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#4A148C">OSS / S3</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#4A148C">日志归档</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#4A148C">冷热分层</text>
+    </g>
+
+    <!-- Prometheus -->
+    <g transform="translate(840, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#F8BBD0" stroke="#D81B60" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#880E4F">Prometheus</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#880E4F">时序 DB</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#880E4F">30 天保留</text>
+    </g>
+
+    <!-- Jaeger -->
+    <g transform="translate(1040, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#B3E5FC" stroke="#039BE5" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#01579B">Jaeger</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#01579B">链路追踪</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#01579B">OTel SDK</text>
+    </g>
+
+    <!-- KMS -->
+    <g transform="translate(1240, 50)">
+      <ellipse cx="80" cy="50" rx="80" ry="40" fill="#FFECB3" stroke="#FFA000" stroke-width="2"/>
+      <text x="80" y="45" text-anchor="middle" font-size="13" font-weight="900" fill="#E65100">KMS</text>
+      <text x="80" y="62" text-anchor="middle" font-size="10" fill="#E65100">密钥管理</text>
+      <text x="80" y="78" text-anchor="middle" font-size="10" fill="#E65100">季度轮转</text>
+    </g>
+
+    <!-- 描述 -->
+    <text x="40" y="170" font-size="12" fill="#546E7A">
+      • 通过 Service / Endpoints 接入 · 使用 K8s ServiceAccount + RBAC 鉴权
+    </text>
+    <text x="40" y="188" font-size="12" fill="#546E7A">
+      • 跨可用区部署 · 多副本 · 自动故障切换
+    </text>
+  </g>
+
+  <!-- ====== 关键 SLA 标注 ====== -->
+  <g transform="translate(60, 920)">
+    <rect width="1480" height="60" rx="8" fill="#263238"/>
+    <text x="100" y="35" font-size="13" font-weight="900" fill="#FFB74D">集群规模:</text>
+    <text x="180" y="35" font-size="13" fill="white">3 Master + 30 Worker Node (可扩)</text>
+
+    <text x="450" y="35" font-size="13" font-weight="900" fill="#FFB74D">总 Pod 数:</text>
+    <text x="540" y="35" font-size="13" fill="white">~120 (含系统组件)</text>
+
+    <text x="700" y="35" font-size="13" font-weight="900" fill="#FFB74D">总 CPU:</text>
+    <text x="780" y="35" font-size="13" fill="white">~300 Core</text>
+
+    <text x="900" y="35" font-size="13" font-weight="900" fill="#FFB74D">总内存:</text>
+    <text x="980" y="35" font-size="13" fill="white">~600 GB</text>
+
+    <text x="1100" y="35" font-size="13" font-weight="900" fill="#FFB74D">网络:</text>
+    <text x="1180" y="35" font-size="13" fill="white">25 Gbps 内网</text>
+
+    <text x="1340" y="35" font-size="13" font-weight="900" fill="#FFB74D">存储:</text>
+    <text x="1400" y="35" font-size="13" fill="white">100 TB SSD</text>
+  </g>
+</svg>

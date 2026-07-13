@@ -1,0 +1,67 @@
+# ============================================
+# Hive Scheduler .gitignore
+# ============================================
+
+# ---- Build artifacts ----
+bin/
+*.exe
+*.test
+*.out
+
+# ---- Coverage ----
+coverage.out
+coverage.html
+*.cover
+
+# ---- Local config / secrets ----
+configs/local/
+.env
+.env.*
+!.env.example
+*.local.yaml
+
+# ---- Logs ----
+*.log
+logs/
+
+# ---- IDE ----
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# ---- OS ----
+Thumbs.db
+
+# ---- Go ----
+# Binaries / build cache (Go also caches under these paths but they live in user home)
+vendor/
+# Don't ignore generated proto code (it's committed for reproducible builds).
+# proto/**/*.pb.go  -> kept
+# proto/**/*.pb.gw.go -> kept
+
+# ---- Frontend ----
+web/node_modules/
+web/dist/
+web/.vite/
+web/.cache/
+web/npm-debug.log*
+web/yarn-debug.log*
+web/yarn-error.log*
+web/pnpm-debug.log*
+web/pnpm-error.log*
+
+# ---- Test artifacts ----
+/tmp/cov.out
+/tmp/*.html
+/tmp/check_hash.go
+/tmp/gen_hash.go
+/tmp/remove_*.py
+
+# ---- Docker ----
+docker-compose.override.yml
+
+# ---- CI/CD ----
+# (Don't ignore .github/workflows since that's where the pipeline lives)

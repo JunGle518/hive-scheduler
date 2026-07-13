@@ -1,0 +1,46 @@
+syntax = "proto3";
+
+package hive.scheduler.v1;
+
+option go_package = "github.com/hive-scheduler/hive-scheduler/proto/scheduler";
+
+service SchedulerService {
+    rpc SubmitTask(TaskSubmitRequest) returns (TaskSubmitResponse);
+    rpc CancelTask(TaskCancelRequest) returns (TaskCancelResponse);
+    rpc GetTaskStatus(TaskStatusRequest) returns (TaskStatusResponse);
+}
+
+message TaskSubmitRequest {
+    string task_id = 1;
+    string task_type = 2;
+    map<string, string> config = 3;
+    int32 timeout = 4;
+    int32 priority = 5;
+}
+
+message TaskSubmitResponse {
+    string instance_id = 1;
+    string status = 2;
+}
+
+message TaskCancelRequest {
+    string instance_id = 1;
+}
+
+message TaskCancelResponse {
+    bool success = 1;
+    string message = 2;
+}
+
+message TaskStatusRequest {
+    string instance_id = 1;
+}
+
+message TaskStatusResponse {
+    string instance_id = 1;
+    string status = 2;
+    string output = 3;
+    string error = 4;
+    int32 exit_code = 5;
+    int64 duration_ms = 6;
+}

@@ -1,0 +1,141 @@
+@startuml 08-deployment
+!include hive-theme.puml
+
+title 蜂巢 — K8s 部署架构
+
+left to right direction
+
+' ====== K8s 集群 ======
+node "K8s Cluster (生产)" as K8s #E3F2FD {
+
+    ' ---- Namespace ----
+    package "Namespace: hive-prod" #FAFAFA {
+
+        ' ---- Ingress ----
+        rectangle "Ingress / Nginx\n(HTTPS, L7 路由)" as ING #FFE0B2
+
+        ' ---- Gateway ----
+        package "Deployment: gateway\nReplicas: 3" #FFF3E0 {
+            rectangle "Pod GW-1\n[1C2G]" as GW1
+            rectangle "Pod GW-2\n[1C2G]" as GW2
+            rectangle "Pod GW-3\n[1C2G]" as GW3
+        }
+
+        ' ---- Scheduler ----
+        package "Deployment: scheduler\nReplicas: 3 (1 Leader)" #FFEBEE {
+            rectangle "Pod Sch-1\n[2C4G]\n[Leader]" as SCH1 #FFCDD2
+            rectangle "Pod Sch-2\n[2C4G]\n[Follower]" as SCH2 #C8E6C9
+            rectangle "Pod Sch-3\n[2C4G]\n[Follower]" as SCH3 #C8E6C9
+        }
+
+        ' ---- Executor ----
+        package "Deployment: executor\nReplicas: 10 (HPA 弹性)" #E8F5E9 {
+            rectangle "Pod Ex-1\n[4C8G]" as EX1
+            rectangle "Pod Ex-2\n[4C8G]" as EX2
+            rectangle "Pod Ex-N\n[4C8G]" as EXN
+            rectangle "... (HPA 2-20)" as EXM
+        }
+
+        ' ---- Monitor ----
+        package "Deployment: monitor\nReplicas: 2" #ECEFF1 {
+            rectangle "Pod Mon-1" as MON1
+            rectangle "Pod Mon-2" as MON2
+        }
+
+        ' ---- ConfigMap / Secret ----
+        package "ConfigMaps / Secrets" #FAFAFA {
+            database "ConfigMap\nconfigs/" as CM
+            database "Secret\nTLS/KMS" as SEC
+        }
+
+        ' ---- PVC ----
+        package "Persistent Volumes" #FAFAFA {
+            database "PVC\nexecutor-logs\n[100Gi]" as PVC
+        }
+    }
+
+    ' ---- Operator / CRD ----
+    package "Hive Operator (CRD)" #FFF8E1 {
+        rectangle "HiveTask CRD\n声明式任务定义" as CRD
+        rectangle "HiveExecutorPool CRD\n执行器池管理" as CRDX
+    }
+}
+
+' ====== 外部依赖 ======
+cloud "外部依赖 (托管服务)" as EXT #ECEFF1 {
+    database "RDS MySQL\n(主从)" as RDS
+    database "Redis Cluster\n(16 分片)" as REDIS
+    database "Etcd Cluster\n(3 节点)" as ETCD
+    database "OSS / S3\n(日志归档)" as OSS
+}
+
+' ====== 关系 ======
+ING --> GW1 : "/v1/*"
+ING --> GW2
+ING --> GW3
+
+GW1 --> SCH1 : "gRPC\n本地优先"
+GW2 --> SCH2
+GW3 --> SCH3
+
+SCH1 --> EX1 : "gRPC 派发"
+SCH1 --> EX2
+SCH2 --> EX1
+SCH2 --> EXN
+SCH3 --> EX2
+SCH3 --> EXN
+
+GW1 --> MON1 : "查询监控"
+SCH1 --> MON1
+EX1  --> MON1
+
+' 配置注入
+CM  ..> GW1   : "挂载"
+CM  ..> SCH1
+CM  ..> EX1
+SEC ..> GW1
+SEC ..> SCH1
+
+' 日志持久化
+EX1  ..> PVC  : "emptyDir\n临时日志"
+MON1 ..> OSS  : "异步上传"
+
+' 外部依赖
+SCH1 --> ETCD : "Leader 选举"
+SCH1 --> RDS  : "任务存储"
+SCH1 --> REDIS : "任务队列"
+EX1  --> RDS
+EX1  --> REDIS
+
+' Operator
+CRD  ..> EX1  : "调和"
+CRDX ..> EXN
+
+' ====== HPA -----
+note bottom of EXN
+  **HPA 配置**
+  ....
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - cpu > 70%
+    - queue_backlog > 5000
+  ....
+end note
+
+note right of SCH1 #FFCDD2
+  **Leader 锁定**
+  通过 Pod Anti-Affinity
+  保证 3 节点不冲突
+end note
+
+note bottom of K8s #FFF8E1
+  **K8s 优势**
+  * 自动扩缩容 (HPA)
+  * 自愈 (Pod 重启)
+  * 滚动更新 (零停机)
+  * 配置管理 (ConfigMap)
+  * 密钥管理 (Secret)
+end note
+
+@enduml

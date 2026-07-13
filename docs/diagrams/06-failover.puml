@@ -1,0 +1,100 @@
+@startuml 06-failover
+!include hive-theme.puml
+
+title 蜂巢 — Leader 故障切换流程
+
+skinparam sequence {
+    ArrowColor              $BRAND_DANGER
+    ArrowThickness          2
+    LifeLineBorderColor     $BRAND_DANGER
+    ParticipantBorderColor  $BRAND_DANGER
+}
+
+participant "Scheduler-A\n(原 Leader)" as A #FFCDD2
+participant "Scheduler-B\n(Follower)" as B #C8E6C9
+participant "Scheduler-C\n(Follower)" as C #C8E6C9
+database    "Etcd" as E
+database    "MySQL" as M
+participant "Executor 集群" as X
+
+== 阶段 1: 正常运行 ==
+A -> E : Renew Lease\n(每 3s, TTL=10s)
+note over A, E
+  A 是 Leader
+  持 Lease = "hive-scheduler-leader"
+  revision = 100
+end note
+
+== 阶段 2: A 宕机 ==
+A -X E : ❌ 心跳停止\n(t=0)
+note over A #FFCDD2
+  A 进程崩溃 / 网络分区
+  无法 Renew
+end note
+
+== 阶段 3: Lease 过期 ==
+E -> E : t=10s\nLease 自动过期
+note over E #FFF8E1
+  Etcd Lease TTL=10s
+  自动删除 key
+end note
+
+== 阶段 4: B 发起选举 ==
+B -> E : Campaign(hive-scheduler-leader)\nvalue=B's ID, revision=101
+E --> B : OK (抢到 Lease)
+C -> E : Campaign
+E --> C : FAIL (B 抢到)
+
+note over B
+  B 成为新 Leader
+  RTO = 10s (Lease 过期) + 1s (选举)
+  **RTO < 3s (并行快速选举)**
+end note
+
+== 阶段 5: B 接管 ==
+B -> M : 读取 status='RUNNING' 的实例\n(可能是 A 派发未回报的)
+B -> X : (gRPC) 检查 X 的状态\n确认已派发任务仍在执行
+
+note over B
+  **追跑策略**
+  1. 检查 DB 中 RUNNING 超时的实例
+  2. 重新入队 (幂等去重)
+  3. 发送 webhook 通知租户
+end note
+
+== 阶段 6: A 恢复 (防脑裂) ==
+A -> E : 尝试 Renew Lease
+note over E #FFCDD2
+  Etcd 拒绝:
+  "Lease 已分配给 B"
+end note
+E --> A : FAIL (lease not found)
+A -> E : Get hive-scheduler-leader
+E --> A : value=B, revision=101
+
+note over A #FFCDD2
+  A 检测到:
+  * revision (101) > 本地 (100)
+  * Leader 已是 B
+  **A 自动降级为 Follower**
+end note
+
+A -> B : Watch hive-scheduler-leader\n(增量同步状态)
+
+== 阶段 7: 稳定 ==
+note over A, C #C8E6C9
+  新集群状态:
+  A = Follower
+  B = Leader ✅
+  C = Follower
+end note
+
+' ====== 注释 ======
+note bottom of E
+  **防脑裂三重保险**
+  1. Lease TTL 短 (10s)
+  2. Revision 单调递增
+  3. 写操作必带 Revision (CAS)
+end note
+
+@enduml

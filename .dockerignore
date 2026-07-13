@@ -1,0 +1,57 @@
+# Git
+.git
+.gitignore
+.gitattributes
+
+# Build artifacts
+bin/
+out/
+dist/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test/coverage
+coverage.out
+coverage.html
+*.test
+*.prof
+
+# CI/CD
+.github/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Docs (don't need in image)
+docs/
+*.md
+!README.md
+
+# Web frontend (built separately)
+web/node_modules
+web/dist
+web/.vite
+
+# Local dev / secrets
+.env
+.env.local
+*.local
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose*.yml

@@ -1,0 +1,25 @@
+app:
+  name: gateway
+  port: 8085
+
+# ============================================
+# SECURITY - secrets must be supplied via env in production:
+#   export JWT_SECRET=$(openssl rand -hex 32)
+#   export MYSQL_USER=hive_rw
+#   export MYSQL_PASSWORD=...
+#   export MYSQL_HOST=...
+#   export MYSQL_PORT=3306
+# These are expanded from ${VAR} at startup (see cmd/gateway/main.go).
+# ============================================
+jwt:
+  secret: "${JWT_SECRET}"
+  expiry: 24h
+
+rate_limit:
+  enabled: true
+  rps: 1000
+
+database:
+  dsn: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/hive_scheduler?parseTime=true&charset=utf8mb4
+  max_open_conns: 100
+  max_idle_conns: 10

@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>蜂巢任务调度平台</title>
+  <link rel="stylesheet" href="./lib/reset.css">
+  <script src="./lib/vue.js"></script>
+  <script src="./lib/antd.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background: #f0f2f5; }
+    
+    /* Layout */
+    .app-layout { display: flex; min-height: 100vh; }
+    .sidebar { width: 240px; background: linear-gradient(180deg, #001529 0%, #000c17 100%); color: #fff; position: fixed; height: 100vh; overflow-y: auto; z-index: 100; }
+    .logo { height: 64px; display: flex; align-items: center; padding: 0 24px; font-size: 18px; font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.1); gap: 12px; }
+    .logo-icon { font-size: 28px; }
+    .menu { padding: 12px 0; }
+    .menu-section { padding: 8px 16px; font-size: 12px; color: rgba(255,255,255,0.45); text-transform: uppercase; letter-spacing: 1px; margin-top: 16px; }
+    .menu-section:first-child { margin-top: 0; }
+    .menu-item { padding: 12px 24px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.2s; color: rgba(255,255,255,0.75); border-left: 3px solid transparent; }
+    .menu-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .menu-item.active { background: rgba(24,144,255,0.15); color: #fff; border-left-color: #1890ff; }
+    .menu-icon { font-size: 18px; width: 24px; text-align: center; }
+    .menu-badge { margin-left: auto; background: #ff4d4f; color: #fff; font-size: 11px; padding: 2px 6px; border-radius: 10px; min-width: 20px; text-align: center; }
+    
+    /* Main Content */
+    .main-content { flex: 1; margin-left: 240px; min-height: 100vh; }
+    .header { height: 64px; background: #fff; box-shadow: 0 1px 4px rgba(0,21,41,0.08); display: flex; align-items: center; justify-content: space-between; padding: 0 24px; position: sticky; top: 0; z-index: 99; }
+    .header-left { display: flex; align-items: center; gap: 16px; }
+    .header-title { font-size: 20px; font-weight: 500; color: #262626; }
+    .header-right { display: flex; align-items: center; gap: 20px; }
+    .header-action { cursor: pointer; font-size: 18px; position: relative; }
+    .header-action .badge { position: absolute; top: -4px; right: -4px; width: 8px; height: 8px; background: #ff4d4f; border-radius: 50%; }
+    .user-info { display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 12px; border-radius: 4px; transition: background 0.2s; }
+    .user-info:hover { background: #f5f5f5; }
+    .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: #1890ff; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 500; }
+    
+    /* Content Area */
+    .content { padding: 24px; }
+    .page { display: none; animation: fadeIn 0.3s ease; }
+    .page.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    
+    /* Stat Cards */
+    .stat-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 24px; }
+    .stat-card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.03), 0 2px 6px rgba(0,0,0,0.02); transition: all 0.3s; }
+    .stat-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.1); transform: translateY(-2px); }
+    .stat-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; }
+    .stat-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .stat-icon.blue { background: linear-gradient(135deg, #e6f4ff 0%, #bae0ff 100%); color: #1890ff; }
+    .stat-icon.green { background: linear-gradient(135deg, #f6ffed 0%, #d9f7be 100%); color: #52c41a; }
+    .stat-icon.orange { background: linear-gradient(135deg, #fff7e6 0%, #ffd591 100%); color: #fa8c16; }
+    .stat-icon.red { background: linear-gradient(135deg, #fff1f0 0%, #ffccc7 100%); color: #ff4d4f; }
+    .stat-trend { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+    .stat-trend.up { background: #f6ffed; color: #52c41a; }
+    .stat-trend.down { background: #fff1f0; color: #ff4d4f; }
+    .stat-value { font-size: 32px; font-weight: 600; color: #262626; margin-bottom: 4px; font-feature-settings: 'tnum'; }
+    .stat-label { color: #8c8c8c; font-size: 14px; }
+    
+    /* Charts Grid */
+    .charts-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 24px; }
+    .chart-card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .chart-title { font-size: 16px; font-weight: 500; color: #262626; }
+    .chart-actions { display: flex; gap: 8px; }
+    .chart-btn { padding: 4px 12px; font-size: 12px; border: 1px solid #d9d9d9; border-radius: 4px; background: #fff; cursor: pointer; transition: all 0.2s; }
+    .chart-btn:hover { border-color: #1890ff; color: #1890ff; }
+    .chart-btn.active { background: #1890ff; color: #fff; border-color: #1890ff; }
+    
+    /* Bar Chart */
+    .bar-chart { display: flex; align-items: flex-end; gap: 12px; height: 180px; padding: 20px 0 0; }
+    .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .bar { width: 100%; max-width: 40px; background: linear-gradient(180deg, #1890ff 0%, #69c0ff 100%); border-radius: 4px 4px 0 0; transition: all 0.3s; cursor: pointer; position: relative; }
+    .bar:hover { background: linear-gradient(180deg, #40a9ff 0%, #1890ff 100%); }
+    .bar-label { font-size: 12px; color: #8c8c8c; }
+    .bar-value { font-size: 12px; color: #262626; font-weight: 500; position: absolute; top: -24px; left: 50%; transform: translateX(-50%); opacity: 0; transition: opacity 0.2s; }
+    .bar:hover .bar-value { opacity: 1; }
+    
+    /* Pie Chart */
+    .pie-container { display: flex; align-items: center; gap: 40px; }
+    .pie-chart { width: 160px; height: 160px; border-radius: 50%; position: relative; background: conic-gradient(#1890ff 0% 35%, #52c41a 35% 63%, #fa8c16 63% 83%, #722ed1 83% 95%, #eb2f96 95% 100%); }
+    .pie-chart::before { content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; background: #fff; border-radius: 50%; }
+    .pie-center { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 1; }
+    .pie-center-value { font-size: 24px; font-weight: 600; color: #262626; }
+    .pie-center-label { font-size: 12px; color: #8c8c8c; }
+    .pie-legend { display: flex; flex-direction: column; gap: 12px; }
+    .pie-legend-item { display: flex; align-items: center; gap: 10px; font-size: 14px; cursor: pointer; padding: 4px 8px; border-radius: 4px; transition: background 0.2s; }
+    .pie-legend-item:hover { background: #f5f5f5; }
+    .pie-legend-color { width: 12px; height: 12px; border-radius: 3px; }
+    .pie-legend-value { margin-left: auto; color: #8c8c8c; font-size: 12px; }
+    
+    /* Tables */
+    .table-card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.03); overflow: hidden; }
+    .table-header { display: flex; justify-content: space-between; align-items: center; padding: 16px 24px; border-bottom: 1px solid #f0f0f0; }
+    .table-title { font-size: 16px; font-weight: 500; color: #262626; }
+    .table-actions { display: flex; gap: 12px; align-items: center; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #fafafa; padding: 12px 16px; text-align: left; font-weight: 500; color: #262626; font-size: 14px; border-bottom: 1px solid #f0f0f0; }
+    td { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; font-size: 14px; color: #262626; }
+    tr:hover { background: #fafafa; }
+    tr:last-child td { border-bottom: none; }
+    
+    /* Status Badges */
+    .status-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 500; }
+    .status-success { background: #f6ffed; color: #52c41a; }
+    .status-running { background: #e6f7ff; color: #1890ff; }
+    .status-failed { background: #fff1f0; color: #ff4d4f; }
+    .status-pending { background: #fafafa; color: #8c8c8c; }
+    .status-warning { background: #fff7e6; color: #fa8c16; }
+    
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-size: 14px; cursor: pointer; transition: all 0.2s; border: none; font-weight: 400; }
+    .btn-primary { background: #1890ff; color: #fff; }
+    .btn-primary:hover { background: #40a9ff; }
+    .btn-default { background: #fff; border: 1px solid #d9d9d9; color: #262626; }
+    .btn-default:hover { border-color: #40a9ff; color: #40a9ff; }
+    .btn-danger { background: #fff; border: 1px solid #ff4d4f; color: #ff4d4f; }
+    .btn-danger:hover { background: #ff4d4f; color: #fff; }
+    .btn-text { background: transparent; border: none; color: #1890ff; padding: 4px 8px; }
+    .btn-text:hover { background: rgba(24,144,255,0.08); }
+    
+    /* Filters */
+    .filters { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+    .filter-input { padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; width: 200px; font-size: 14px; transition: all 0.2s; }
+    .filter-input:focus { border-color: #40a9ff; outline: none; box-shadow: 0 0 0 2px rgba(24,144,255,0.2); }
+    .filter-select { padding: 8px 12px; border: 1px solid #d9d9d9; border-radius: 6px; min-width: 120px; font-size: 14px; background: #fff; cursor: pointer; }
+    
+    /* Progress Bar */
+    .progress-bar { width: 100px; height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 8px; }
+    .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+    .progress-success .progress-fill { background: #52c41a; }
+    .progress-warning .progress-fill { background: #fa8c16; }
+    .progress-danger .progress-fill { background: #ff4d4f; }
+    
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; background: #fafafa; padding: 4px; border-radius: 8px; margin-bottom: 20px; }
+    .tab { padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 14px; color: #666; transition: all 0.2s; }
+    .tab:hover { color: #1890ff; }
+    .tab.active { background: #fff; color: #1890ff; box-shadow: 0 1px 2px rgba(0,0,0,0.06); }
+    .tab-count { margin-left: 6px; color: #8c8c8c; font-size: 12px; }
+    .tab.active .tab-count { color: #1890ff; }
+    
+    /* Modal */
+    .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .modal-overlay.active { opacity: 1; visibility: visible; }
+    .modal { background: #fff; border-radius: 12px; width: 640px; max-width: 90vw; max-height: 90vh; overflow: hidden; transform: scale(0.9); transition: transform 0.3s; }
+    .modal-overlay.active .modal { transform: scale(1); }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #f0f0f0; }
+    .modal-title { font-size: 18px; font-weight: 500; color: #262626; }
+    .modal-close { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; border-radius: 4px; cursor: pointer; font-size: 18px; color: #8c8c8c; transition: all 0.2s; }
+    .modal-close:hover { background: #f5f5f5; color: #262626; }
+    .modal-body { padding: 24px; max-height: calc(90vh - 130px); overflow-y: auto; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 12px; padding: 16px 24px; border-top: 1px solid #f0f0f0; background: #fafafa; }
+    
+    /* Form */
+    .form-group { margin-bottom: 20px; }
+    .form-label { display: block; font-size: 14px; color: #262626; margin-bottom: 8px; font-weight: 400; }
+    .form-label .required { color: #ff4d4f; margin-left: 2px; }
+    .form-input { width: 100%; padding: 10px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; transition: all 0.2s; }
+    .form-input:focus { border-color: #40a9ff; outline: none; box-shadow: 0 0 0 2px rgba(24,144,255,0.2); }
+    .form-textarea { width: 100%; padding: 10px 12px; border: 1px solid #d9d9d9; border-radius: 6px; font-size: 14px; resize: vertical; min-height: 100px; font-family: 'Monaco', 'Menlo', monospace; }
+    .form-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .form-hint { font-size: 12px; color: #8c8c8c8c; margin-top: 4px; }
+    .form-error { font-size: 12px; color: #ff4d4f; margin-top: 4px; }
+    
+    /* Task Type Selector */
+    .type-selector { display: flex; gap: 8px; flex-wrap: wrap; }
+    .type-option { padding: 8px 16px; border: 1px solid #d9d9d9; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+    .type-option:hover { border-color: #1890ff; color: #1890ff; }
+    .type-option.selected { border-color: #1890ff; background: #e6f7ff; color: #1890ff; }
+    
+    /* Priority Selector */
+    .priority-selector { display: flex; gap: 8px; }
+    .priority-option { padding: 6px 12px; border: 1px solid #d9d9d9; border-radius: 4px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+    .priority-option:hover { border-color: #1890ff; }
+    .priority-option.selected { border-color: #1890ff; background: #1890ff; color: #fff; }
+    .priority-p0.selected { background: #ff4d4f; border-color: #ff4d4f; }
+    .priority-p1.selected { background: #fa8c16; border-color: #fa8c16; }
+    .priority-p2.selected { background: #1890ff; border-color: #1890ff; }
+    .priority-p3.selected { background: #8c8c8c; border-color: #8c8c8c; }
+    
+    /* Log Viewer */
+    .log-viewer { background: #1e1e1e; border-radius: 8px; padding: 16px; max-height: 400px; overflow-y: auto; font-family: 'Monaco', 'Menlo', monospace; font-size: 12px; line-height: 1.8; }
+    .log-line { color: #d4d4d4; white-space: pre-wrap; word-break: break-all; }
+    .log-time { color: #6a9955; }
+    .log-info { color: #569cd6; }
+    .log-warn { color: #dcdcaa; }
+    .log-error { color: #f14c4c; }
+    .log-success { color: #6a9955; }
+    
+    /* Drawer */
+    .drawer-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.45); z-index: 1000; opacity: 0; visibility: hidden; transition: all 0.3s; }
+    .drawer-overlay.active { opacity: 1; visibility: visible; }
+    .drawer { position: fixed; top: 0; right: 0; width: 480px; max-width: 90vw; height: 100vh; background: #fff; z-index: 1001; transform: translateX(100%); transition: transform 0.3s; display: flex; flex-direction: column; }
+    .drawer-overlay.active .drawer { transform: translateX(0); }
+    .drawer-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; border-bottom: 1px solid #f0f0f0; }
+    .drawer-title { font-size: 18px; font-weight: 500; }
+    .drawer-body { flex: 1; overflow-y: auto; padding: 24px; }
+    .drawer-footer { padding: 16px 24px; border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 12px; }
+    
+    /* Descriptions */
+    .desc-grid { display: grid; grid-template-columns: 100px 1fr; gap: 12px; font-size: 14px; }
+    .desc-label { color: #8c8c8c8c; }
+    .desc-value { color: #262626; }
+    
+    /* Monitor Cards */
+    .monitor-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+    .monitor-card { background: #fff; border-radius: 8px; padding: 16px; }
+    .monitor-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .monitor-title { font-size: 14px; color: #262626; }
+    .monitor-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; }
+    .monitor-status.online { background: #f6ffed; color: #52c41a; }
+    .monitor-status.warning { background: #fff7e6; color: #fa8c16; }
+    .monitor-status.error { background: #fff1f0; color: #ff4d4f; }
+    .monitor-chart { height: 60px; display: flex; align-items: flex-end; gap: 4px; }
+    .monitor-bar { flex: 1; background: #1890ff; border-radius: 2px 2px 0 0; min-height: 4px; }
+    
+    /* Tags */
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-right: 4px; margin-bottom: 4px; }
+    .tag-blue { background: #e6f7ff; color: #1890ff; }
+    .tag-green { background: #f6ffed; color: #52c41a; }
+    .tag-orange { background: #fff7e6; color: #fa8c16; }
+    .tag-gray { background: #fafafa; color: #8c8c8c8c; }
+    
+    /* Empty State */
+    .empty-state { text-align: center; padding: 60px 20px; color: #8c8c8c8c; }
+    .empty-icon { font-size: 48px; margin-bottom: 16px; opacity: 0.5; }
+    .empty-text { font-size: 14px; }
+    
+    /* Loading */
+    .loading { display: flex; align-items: center; justify-content: center; padding: 40px; }
+    .spinner { width: 32px; height: 32px; border: 3px solid #f0f0f0; border-top-color: #1890ff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d9d9d9; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #bfbfbf; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="app-layout">
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <div class="logo">
+          <span class="logo-icon">🐝</span>
+          <span>蜂巢调度平台</span>
+        </div>
+        <div class="menu">
+          <div class="menu-section">主菜单</div>
+          <div class="menu-item" :class="{active: currentPage === 'dashboard'}" @click="showPage('dashboard')">
+            <span class="menu-icon">📊</span>
+            <span>概览</span>
+          </div>
+          <div class="menu-item" :class="{active: currentPage === 'tasks'}" @click="showPage('tasks')">
+            <span class="menu-icon">📋</span>
+            <span>任务管理</span>
+            <span class="menu-badge">12</span>
+          </div>
+          <div class="menu-item" :class="{active: currentPage === 'executors'}" @click="showPage('executors')">
+            <span class="menu-icon">🖥️</span>
+            <span>执行器</span>
+          </div>
+          <div class="menu-item" :class="{active: currentPage === 'executions'}" @click="showPage('executions')">
+            <span class="menu-icon">📈</span>
+            <span>执行记录</span>
+          </div>
+          
+          <div class="menu-section">系统</div>
+          <div class="menu-item" :class="{active: currentPage === 'monitor'}" @click="showPage('monitor')">
+            <span class="menu-icon">📊</span>
+            <span>监控中心</span>
+          </div>
+          <div class="menu-item" :class="{active: currentPage === 'alerts'}" @click="showPage('alerts')">
+            <span class="menu-icon">🔔</span>
+            <span>告警管理</span>
+            <span class="menu-badge" style="background:#fa8c16;">3</span>
+          </div>
+          <div class="menu-item" :class="{active: currentPage === 'settings'}" @click="showPage('settings')">
+            <span class="menu-icon">⚙️</span>
+            <span>系统设置</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Content -->
+      <div class="main-content">
+        <div class="header">
+          <div class="header-left">
+            <div class="header-title">{{ pageTitles[currentPage] }}</div>
+          </div>
+          <div class="header-right">
+            <div class="header-action">
+              🔔
+              <span class="badge"></span>
+            </div>
+            <div class="user-info">
+              <div class="user-avatar">J</div>
+              <span>Jungle</span>
+              <span>👇</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="content">
+          <!-- Dashboard Page -->
+          <div class="page" :class="{active: currentPage === 'dashboard'}">
+            <div class="stat-cards">
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon blue">📋</div>
+                  <span class="stat-trend up">↑ 12.5%</span>
+                </div>
+                <div class="stat-value">12,345</div>
+                <div class="stat-label">今日任务</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon green">▶️</div>
+                  <span class="stat-trend down">↓ 3.2%</span>
+                </div>
+                <div class="stat-value">156</div>
+                <div class="stat-label">运行中任务</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon orange">✅</div>
+                  <span class="stat-trend up">↑ 0.3%</span>
+                </div>
+                <div class="stat-value">99.2%</div>
+                <div class="stat-label">执行成功率</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon red">🟢</div>
+                  <span class="stat-trend" style="background:#fafafa;color:#8c8c8c;">正常</span>
+                </div>
+                <div class="stat-value">18/20</div>
+                <div class="stat-label">执行器在线</div>
+              </div>
+            </div>
+
+            <div class="charts-grid">
+              <div class="chart-card">
+                <div class="chart-header">
+                  <div class="chart-title">任务执行趋势</div>
+                  <div class="chart-actions">
+                    <button class="chart-btn active">近7天</button>
+                    <button class="chart-btn">近30天</button>
+                  </div>
+                </div>
+                <div class="bar-chart">
+                  <div class="bar-item" v-for="(day, idx) in weekData" :key="idx">
+                    <div class="bar" :style="{height: day.percent + '%'}">
+                      <span class="bar-value">{{ day.value }}k</span>
+                    </div>
+                    <span class="bar-label">{{ day.label }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-card">
+                <div class="chart-header">
+                  <div class="chart-title">任务类型分布</div>
+                </div>
+                <div class="pie-container">
+                  <div class="pie-chart">
+                    <div class="pie-center">
+                      <div class="pie-center-value">12k</div>
+                      <div class="pie-center-label">总任务</div>
+                    </div>
+                  </div>
+                  <div class="pie-legend">
+                    <div class="pie-legend-item" v-for="type in taskTypes" :key="type.name">
+                      <div class="pie-legend-color" :style="{background: type.color}"></div>
+                      <span>{{ type.name }}</span>
+                      <span class="pie-legend-value">{{ type.percent }}%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-header">
+                <div class="table-title">最近执行记录</div>
+                <button class="btn btn-text" @click="showPage('executions')">查看全部 →</button>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>任务名称</th>
+                    <th>类型</th>
+                    <th>状态</th>
+                    <th>执行器</th>
+                    <th>开始时间</th>
+                    <th>耗时</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="exec in recentExecutions" :key="exec.id">
+                    <td>{{ exec.taskName }}</td>
+                    <td><span class="tag tag-blue">{{ exec.type }}</span></td>
+                    <td><span class="status-badge" :class="'status-' + exec.statusClass">{{ exec.statusText }}</span></td>
+                    <td>{{ exec.executor }}</td>
+                    <td>{{ exec.startTime }}</td>
+                    <td>{{ exec.duration }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tasks Page -->
+          <div class="page" :class="{active: currentPage === 'tasks'}">
+            <div class="filters">
+              <input type="text" class="filter-input" placeholder="搜索任务名称..." v-model="taskSearch">
+              <select class="filter-select" v-model="taskTypeFilter">
+                <option value="">全部类型</option>
+                <option value="shell">Shell</option>
+                <option value="java">Java</option>
+                <option value="http">HTTP</option>
+                <option value="python">Python</option>
+                <option value="sql">SQL</option>
+              </select>
+              <select class="filter-select" v-model="taskStatusFilter">
+                <option value="">全部状态</option>
+                <option value="enabled">启用</option>
+                <option value="paused">暂停</option>
+              </select>
+              <button class="btn btn-primary" @click="showTaskModal()">+ 创建任务</button>
+            </div>
+
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>任务名称</th>
+                    <th>类型</th>
+                    <th>Cron表达式</th>
+                    <th>优先级</th>
+                    <th>状态</th>
+                    <th>下次执行</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="task in filteredTasks" :key="task.id">
+                    <td>{{ task.id }}</td>
+                    <td>
+                      <strong>{{ task.name }}</strong>
+                      <div style="font-size:12px;color:#8c8c8c;">{{ task.desc }}</div>
+                    </td>
+                    <td><span class="tag tag-blue">{{ task.type }}</span></td>
+                    <td><code style="background:#fafafa;padding:2px 6px;border-radius:4px;">{{ task.cron }}</code></td>
+                    <td>
+                      <span class="priority-option priority-p{{task.priority}} selected" style="pointer-events:none;">P{{task.priority}}</span>
+                    </td>
+                    <td>
+                      <span class="status-badge" :class="task.enabled ? 'status-success' : 'status-pending'">
+                        {{ task.enabled ? '启用' : '暂停' }}
+                      </span>
+                    </td>
+                    <td>{{ task.nextRun }}</td>
+                    <td>
+                      <button class="btn btn-text" @click="editTask(task)">编辑</button>
+                      <button class="btn btn-text" @click="executeTask(task)">执行</button>
+                      <button class="btn btn-text" style="color:#ff4d4f;" @click="deleteTask(task)">删除</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Executors Page -->
+          <div class="page" :class="{active: currentPage === 'executors'}">
+            <div class="filters">
+              <div class="tabs">
+                <div class="tab" :class="{active: executorFilter === 'all'}" @click="executorFilter = 'all'">
+                  全部<span class="tab-count">{{ executors.length }}</span>
+                </div>
+                <div class="tab" :class="{active: executorFilter === 'online'}" @click="executorFilter = 'online'">
+                  在线<span class="tab-count">{{ onlineExecutors.length }}</span>
+                </div>
+                <div class="tab" :class="{active: executorFilter === 'busy'}" @click="executorFilter = 'busy'">
+                  繁忙<span class="tab-count">{{ busyExecutors.length }}</span>
+                </div>
+                <div class="tab" :class="{active: executorFilter === 'offline'}" @click="executorFilter = 'offline'">
+                  离线<span class="tab-count">{{ offlineExecutors.length }}</span>
+                </div>
+              </div>
+              <input type="text" class="filter-input" placeholder="搜索执行器..." v-model="executorSearch">
+            </div>
+
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>执行器ID</th>
+                    <th>名称</th>
+                    <th>类型</th>
+                    <th>标签</th>
+                    <th>状态</th>
+                    <th>负载</th>
+                    <th>最后心跳</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="exec in filteredExecutors" :key="exec.id">
+                    <td><code>{{ exec.id }}</code></td>
+                    <td>{{ exec.name }}</td>
+                    <td><span class="tag tag-blue">{{ exec.type }}</span></td>
+                    <td>
+                      <span v-for="(v, k) in exec.labels" :key="k" class="tag" :class="getLabelClass(k)">{{ k }}:{{ v }}</span>
+                    </td>
+                    <td>
+                      <span class="status-badge" :class="getExecutorStatusClass(exec.status)">
+                        {{ getExecutorStatusText(exec.status) }}
+                      </span>
+                    </td>
+                    <td>
+                      <div style="display:flex;align-items:center;">
+                        <div class="progress-bar" :class="getLoadProgressClass(exec.load)">
+                          <div class="progress-fill" :style="{width: exec.load + '%'}"></div>
+                        </div>
+                        {{ exec.load }}%
+                      </div>
+                    </td>
+                    <td>{{ exec.lastHeartbeat }}</td>
+                    <td>
+                      <button class="btn btn-text" @click="showExecutorDetail(exec)">详情</button>
+                      <button class="btn btn-text">日志</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Executions Page -->
+          <div class="page" :class="{active: currentPage === 'executions'}">
+            <div class="filters">
+              <input type="text" class="filter-input" placeholder="搜索任务名称...">
+              <select class="filter-select">
+                <option value="">全部状态</option>
+                <option value="success">成功</option>
+                <option value="failed">失败</option>
+                <option value="running">运行中</option>
+              </select>
+              <select class="filter-select">
+                <option value="">全部类型</option>
+                <option value="cron">Cron</option>
+                <option value="manual">手动</option>
+                <option value="api">API</option>
+              </select>
+            </div>
+
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>实例ID</th>
+                    <th>任务名称</th>
+                    <th>状态</th>
+                    <th>触发方式</th>
+                    <th>执行器</th>
+                    <th>开始时间</th>
+                    <th>耗时</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="exec in executions" :key="exec.id">
+                    <td><code>{{ exec.id }}</code></td>
+                    <td>{{ exec.taskName }}</td>
+                    <td><span class="status-badge" :class="'status-' + exec.statusClass">{{ exec.statusText }}</span></td>
+                    <td><span class="tag tag-gray">{{ exec.triggerType }}</span></td>
+                    <td>{{ exec.executor }}</td>
+                    <td>{{ exec.startTime }}</td>
+                    <td>{{ exec.duration }}</td>
+                    <td>
+                      <button class="btn btn-text" @click="showExecutionDetail(exec)">详情</button>
+                      <button class="btn btn-text" v-if="exec.status !== 'running'" @click="rerunExecution(exec)">重跑</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Monitor Page -->
+          <div class="page" :class="{active: currentPage === 'monitor'}">
+            <div class="stat-cards">
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon blue">📊</div>
+                </div>
+                <div class="stat-value">{{ systemMetrics.scheduledToday }}</div>
+                <div class="stat-label">今日调度量</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon green">⚡</div>
+                </div>
+                <div class="stat-value">{{ systemMetrics.avgDelay }}ms</div>
+                <div class="stat-label">平均调度延迟</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon orange">🔥</div>
+                </div>
+                <div class="stat-value">{{ systemMetrics.activeWorkers }}</div>
+                <div class="stat-label">活跃Worker</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-card-header">
+                  <div class="stat-icon red">💾</div>
+                </div>
+                <div class="stat-value">{{ systemMetrics.memoryUsage }}%</div>
+                <div class="stat-label">内存使用率</div>
+              </div>
+            </div>
+
+            <div class="charts-grid">
+              <div class="chart-card">
+                <div class="chart-header">
+                  <div class="chart-title">系统负载趋势</div>
+                  <div class="chart-actions">
+                    <button class="chart-btn active">1小时</button>
+                    <button class="chart-btn">6小时</button>
+                    <button class="chart-btn">24小时</button>
+                  </div>
+                </div>
+                <div class="bar-chart">
+                  <div class="bar-item" v-for="(item, idx) in loadTrend" :key="idx">
+                    <div class="bar" :style="{height: item.value + '%', background: item.value > 80 ? 'linear-gradient(180deg, #ff4d4f 0%, #ffccc7 100%)' : 'linear-gradient(180deg, #1890ff 0%, #69c0ff 100%)'}">
+                      <span class="bar-value">{{ item.value }}%</span>
+                    </div>
+                    <span class="bar-label">{{ item.time }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="chart-card">
+                <div class="chart-header">
+                  <div class="chart-title">各服务状态</div>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 16px;">
+                  <div v-for="svc in services" :key="svc.name" style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #fafafa; border-radius: 8px;">
+                    <div>
+                      <div style="font-weight: 500;">{{ svc.name }}</div>
+                      <div style="font-size: 12px; color: #8c8c8c;">{{ svc.detail }}</div>
+                    </div>
+                    <span class="monitor-status" :class="svc.status">{{ svc.statusText }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="table-card">
+              <div class="table-header">
+                <div class="table-title">执行器负载排行</div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>排名</th>
+                    <th>执行器</th>
+                    <th>类型</th>
+                    <th>当前负载</th>
+                    <th>今日执行</th>
+                    <th>平均耗时</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(exec, idx) in executorRanking" :key="exec.id">
+                    <td>{{ idx + 1 }}</td>
+                    <td><code>{{ exec.id }}</code></td>
+                    <td>{{ exec.type }}</td>
+                    <td>
+                      <div style="display:flex;align-items:center;">
+                        <div class="progress-bar" :class="getLoadProgressClass(exec.load)">
+                          <div class="progress-fill" :style="{width: exec.load + '%'}"></div>
+                        </div>
+                        {{ exec.load }}%
+                      </div>
+                    </td>
+                    <td>{{ exec.todayCount }}</td>
+                    <td>{{ exec.avgDuration }}ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Alerts Page -->
+          <div class="page" :class="{active: currentPage === 'alerts'}">
+            <div class="filters">
+              <div class="tabs">
+                <div class="tab" :class="{active: alertFilter === 'all'}" @click="alertFilter = 'all'">
+                  全部<span class="tab-count">{{ alertRules.length }}</span>
+                </div>
+                <div class="tab" :class="{active: alertFilter === 'enabled'}" @click="alertFilter = 'enabled'">
+                  启用<span class="tab-count">{{ enabledAlertCount }}</span>
+                </div>
+                <div class="tab" :class="{active: alertFilter === 'disabled'}" @click="alertFilter = 'disabled'">
+                  禁用<span class="tab-count">{{ disabledAlertCount }}</span>
+                </div>
+              </div>
+              <button class="btn btn-primary" @click="showAlertModal()">+ 创建告警规则</button>
+            </div>
+
+            <div class="table-card">
+              <table>
+                <thead>
+                  <tr>
+                    <th>规则名称</th>
+                    <th>级别</th>
+                    <th>条件</th>
+                    <th>持续时间</th>
+                    <th>通知渠道</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="rule in filteredAlertRules" :key="rule.id">
+                    <td>
+                      <strong>{{ rule.name }}</strong>
+                      <div style="font-size:12px;color:#8c8c8c;">{{ rule.desc }}</div>
+                    </td>
+                    <td>
+                      <span class="status-badge" :class="rule.severity === 'critical' ? 'status-failed' : 'status-warning'">
+                        {{ rule.severityText }}
+                      </span>
+                    </td>
+                    <td><code>{{ rule.metric }} {{ rule.operator }} {{ rule.threshold }}</code></td>
+                    <td>{{ rule.duration }}分钟</td>
+                    <td>
+                      <span v-for="ch in rule.channels" :key="ch" class="tag tag-blue">{{ ch }}</span>
+                    </td>
+                    <td>
+                      <span class="status-badge" :class="rule.enabled ? 'status-success' : 'status-pending'">
+                        {{ rule.enabled ? '启用' : '禁用' }}
+                      </span>
+                    </td>
+                    <td>
+                      <button class="btn btn-text" @click="editAlert(rule)">编辑</button>
+                      <button class="btn btn-text" style="color:#ff4d4f;" @click="deleteAlert(rule)">删除</button>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Settings Page -->
+          <div class="page" :class="{active: currentPage === 'settings'}">
+            <div class="table-card" style="padding: 24px; margin-bottom: 20px;">
+              <h3 style="margin-bottom: 20px; font-size: 16px;">系统信息</h3>
+              <div class="desc-grid">
+                <div class="desc-label">版本</div><div class="desc-value">v1.0.0</div>
+                <div class="desc-label">构建时间</div><div class="desc-value">2026-07-09 14:00:00</div>
+                <div class="desc-label">集群节点</div><div class="desc-value">5 调度器 + 20 执行器</div>
+                <div class="desc-label">运行时长</div><div class="desc-value">15天 6小时</div>
+                <div class="desc-label">Go版本</div><div class="desc-value">1.21</div>
+                <div class="desc-label">Etcd</div><div class="desc-value">3节点集群 (v3.5)</div>
+                <div class="desc-label">Redis</div><div class="desc-value">6节点集群 (v7.0)</div>
+              </div>
+            </div>
+
+            <div class="table-card" style="padding: 24px;">
+              <h3 style="margin-bottom: 20px; font-size: 16px;">通知配置</h3>
+              <div class="form-group">
+                <label class="form-label">钉钉Webhook</label>
+                <input type="text" class="form-input" placeholder="https://oapi.dingtalk.com/robot/send?access_token=xxx">
+              </div>
+              <div class="form-group">
+                <label class="form-label">企业微信Webhook</label>
+                <input type="text" class="form-input" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx">
+              </div>
+              <div class="form-group">
+                <label class="form-label">邮件SMTP</label>
+                <input type="text" class="form-input" placeholder="smtp://smtp.example.com:587">
+              </div>
+              <button class="btn btn-primary" style="margin-top: 12px;">保存配置</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Task Create/Edit Modal -->
+    <div class="modal-overlay" :class="{active: taskModalVisible}" @click.self="taskModalVisible = false">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">{{ editingTask ? '编辑任务' : '创建任务' }}</div>
+          <div class="modal-close" @click="taskModalVisible = false">✕</div>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">任务名称 <span class="required">*</span></label>
+            <input type="text" class="form-input" v-model="taskForm.name" placeholder="输入任务名称">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">任务类型 <span class="required">*</span></label>
+              <div class="type-selector">
+                <div v-for="t in taskTypeOptions" :key="t.value" class="type-option" :class="{selected: taskForm.type === t.value}" @click="taskForm.type = t.value">{{ t.label }}</div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">优先级</label>
+              <div class="priority-selector">
+                <div v-for="p in [0,1,2,3]" :key="p" class="priority-option priority-p{{p}}" :class="{selected: taskForm.priority === p}" @click="taskForm.priority = p">P{{p}}</div>
+              </div>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">描述</label>
+            <textarea class="form-textarea" v-model="taskForm.desc" placeholder="任务描述..."></textarea>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">调度方式</label>
+              <select class="filter-select" style="width:100%" v-model="taskForm.scheduleType">
+                <option value="cron">Cron表达式</option>
+                <option value="interval">固定间隔</option>
+                <option value="once">一次性</option>
+                <option value="manual">手动触发</option>
+              </select>
+            </div>
+            <div class="form-group" v-if="taskForm.scheduleType === 'cron'">
+              <label class="form-label">Cron表达式</label>
+              <input type="text" class="form-input" v-model="taskForm.cron" placeholder="0 30 2 * * *">
+              <div class="form-hint">秒 分 时 日 月 周，每晚2:30执行</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">超时时间(秒)</label>
+              <input type="number" class="form-input" v-model="taskForm.timeout" placeholder="3600">
+            </div>
+            <div class="form-group">
+              <label class="form-label">最大并发</label>
+              <input type="number" class="form-input" v-model="taskForm.maxInstances" placeholder="1">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">执行脚本/命令</label>
+            <textarea class="form-textarea" v-model="taskForm.script" placeholder="#!/bin/bash
+echo 'Hello World'" style="min-height: 150px;"></textarea>
+            <div class="form-hint">支持变量: ${ETL_DATE}, ${ETL增量}, ${ETL_LAST_RUN}</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label" style="display:flex;align-items:center;gap:8px;">
+              <input type="checkbox" v-model="taskForm.retryEnabled"> 启用失败重试
+            </label>
+          </div>
+          <div v-if="taskForm.retryEnabled" class="form-row">
+            <div class="form-group">
+              <label class="form-label">最大重试次数</label>
+              <input type="number" class="form-input" v-model="taskForm.maxRetries" placeholder="3">
+            </div>
+            <div class="form-group">
+              <label class="form-label">重试间隔策略</label>
+              <select class="filter-select" style="width:100%" v-model="taskForm.retryStrategy">
+                <option value="exponential">指数退避</option>
+                <option value="fixed">固定间隔</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-default" @click="taskModalVisible = false">取消</button>
+          <button class="btn btn-primary" @click="saveTask">{{ editingTask ? '保存修改' : '创建任务' }}</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Execution Detail Drawer -->
+    <div class="drawer-overlay" :class="{active: executionDrawerVisible}" @click.self="executionDrawerVisible = false">
+      <div class="drawer">
+        <div class="drawer-header">
+          <div class="drawer-title">执行详情 - {{ currentExecution?.id }}</div>
+          <div class="modal-close" @click="executionDrawerVisible = false">✕</div>
+        </div>
+        <div class="drawer-body" v-if="currentExecution">
+          <div class="desc-grid" style="margin-bottom: 24px;">
+            <div class="desc-label">任务名称</div><div class="desc-value">{{ currentExecution.taskName }}</div>
+            <div class="desc-label">执行器</div><div class="desc-value">{{ currentExecution.executor }}</div>
+            <div class="desc-label">触发方式</div><div class="desc-value">{{ currentExecution.triggerType }}</div>
+            <div class="desc-label">状态</div>
+            <div class="desc-value">
+              <span class="status-badge" :class="'status-' + currentExecution.statusClass">{{ currentExecution.statusText }}</span>
+            </div>
+            <div class="desc-label">开始时间</div><div class="desc-value">{{ currentExecution.startTime }}</div>
+            <div class="desc-label">结束时间</div><div class="desc-value">{{ currentExecution.endTime }}</div>
+            <div class="desc-label">执行耗时</div><div class="desc-value">{{ currentExecution.duration }}</div>
+          </div>
+
+          <h4 style="margin-bottom: 12px;">执行日志</h4>
+          <div class="log-viewer">
+            <div class="log-line"><span class="log-time">[14:45:00]</span> <span class="log-info">[INFO]</span> 任务开始执行</div>
+            <div class="log-line"><span class="log-time">[14:45:01]</span> <span class="log-info">[INFO]</span> 加载配置: /etc/task/config.yaml</div>
+            <div class="log-line"><span class="log-time">[14:45:02]</span> <span class="log-info">[INFO]</span> 连接数据库: mysql://db.internal:3306</div>
+            <div class="log-line"><span class="log-time">[14:45:05]</span> <span class="log-info">[INFO]</span> 查询数据: SELECT * FROM orders</div>
+            <div class="log-line"><span class="log-time">[14:45:10]</span> <span class="log-success">[INFO]</span> 数据处理完成: 1234 条记录</div>
+            <div class="log-line"><span class="log-time">[14:45:15]</span> <span class="log-info">[INFO]</span> 生成文件: /data/output.csv</div>
+            <div class="log-line"><span class="log-time">[14:45:20]</span> <span class="log-success">[INFO]</span> 任务执行成功</div>
+          </div>
+        </div>
+        <div class="drawer-footer">
+          <button class="btn btn-default" @click="executionDrawerVisible = false">关闭</button>
+          <button class="btn btn-primary" @click="rerunExecution(currentExecution)">重新执行</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Executor Detail Drawer -->
+    <div class="drawer-overlay" :class="{active: executorDrawerVisible}" @click.self="executorDrawerVisible = false">
+      <div class="drawer">
+        <div class="drawer-header">
+          <div class="drawer-title">执行器详情 - {{ currentExecutor?.name }}</div>
+          <div class="modal-close" @click="executorDrawerVisible = false">✕</div>
+        </div>
+        <div class="drawer-body" v-if="currentExecutor">
+          <div class="desc-grid" style="margin-bottom: 24px;">
+            <div class="desc-label">ID</div><div class="desc-value"><code>{{ currentExecutor.id }}</code></div>
+            <div class="desc-label">类型</div><div class="desc-value">{{ currentExecutor.type }}</div>
+            <div class="desc-label">IP</div><div class="desc-value">{{ currentExecutor.ip }}</div>
+            <div class="desc-label">状态</div>
+            <div class="desc-value">
+              <span class="status-badge" :class="getExecutorStatusClass(currentExecutor.status)">{{ getExecutorStatusText(currentExecutor.status) }}</span>
+            </div>
+            <div class="desc-label">当前负载</div>
+            <div class="desc-value">
+              <div style="display:flex;align-items:center;">
+                <div class="progress-bar" :class="getLoadProgressClass(currentExecutor.load)">
+                  <div class="progress-fill" :style="{width: currentExecutor.load + '%'}"></div>
+                </div>
+                {{ currentExecutor.load }}%
+              </div>
+            </div>
+            <div class="desc-label">注册时间</div><div class="desc-value">{{ currentExecutor.registeredAt }}</div>
+            <div class="desc-label">最后心跳</div><div class="desc-value">{{ currentExecutor.lastHeartbeat }}</div>
+          </div>
+
+          <h4 style="margin-bottom: 12px;">实时监控</h4>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px;">
+            <div style="background: #fafafa; padding: 16px; border-radius: 8px;">
+              <div style="font-size: 12px; color: #8c8c8c; margin-bottom: 8px;">CPU</div>
+              <div style="display:flex;align-items:center;">
+                <div class="progress-bar progress-success" style="flex:1;">
+                  <div class="progress-fill" :style="{width: currentExecutor.cpu + '%'}"></div>
+                </div>
+                <span style="margin-left:8px;">{{ currentExecutor.cpu }}%</span>
+              </div>
+            </div>
+            <div style="background: #fafafa; padding: 16px; border-radius: 8px;">
+              <div style="font-size: 12px; color: #8c8c8c; margin-bottom: 8px;">内存</div>
+              <div style="display:flex;align-items:center;">
+                <div class="progress-bar progress-warning" style="flex:1;">
+                  <div class="progress-fill" :style="{width: currentExecutor.memory + '%'}"></div>
+                </div>
+                <span style="margin-left:8px;">{{ currentExecutor.memory }}%</span>
+              </div>
+            </div>
+          </div>
+
+          <h4 style="margin-bottom: 12px;">标签</h4>
+          <div style="margin-bottom: 16px;">
+            <span v-for="(v, k) in currentExecutor.labels" :key="k" class="tag tag-blue">{{ k }}:{{ v }}</span>
+          </div>
+        </div>
+        <div class="drawer-footer">
+          <button class="btn btn-default" @click="executorDrawerVisible = false">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Alert Modal -->
+    <div class="modal-overlay" :class="{active: alertModalVisible}" @click.self="alertModalVisible = false">
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">{{ editingAlert ? '编辑告警规则' : '创建告警规则' }}</div>
+          <div class="modal-close" @click="alertModalVisible = false">✕</div>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">规则名称 <span class="required">*</span></label>
+            <input type="text" class="form-input" v-model="alertForm.name" placeholder="输入规则名称">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">告警级别</label>
+              <div class="priority-selector">
+                <div class="priority-option priority-p0" :class="{selected: alertForm.severity === 'critical'}" @click="alertForm.severity = 'critical'">严重</div>
+                <div class="priority-option priority-p1" :class="{selected: alertForm.severity === 'warning'}" @click="alertForm.severity = 'warning'">警告</div>
+              </div>
+            </div>
+            <div class="form-group">
+              <label class="form-label">指标</label>
+              <select class="filter-select" style="width:100%" v-model="alertForm.metric">
+                <option value="task_failure_rate">任务执行失败率</option>
+                <option value="executor_load">执行器负载</option>
+                <option value="schedule_delay">调度延迟</option>
+                <option value="task_timeout">任务超时次数</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">条件</label>
+              <select class="filter-select" style="width:100%" v-model="alertForm.operator">
+                <option value=">">&gt;</option>
+                <option value=">=">&gt;=</option>
+                <option value="<">&lt;</option>
+                <option value="<=">&lt;=</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">阈值</label>
+              <input type="number" class="form-input" v-model="alertForm.threshold" placeholder="10">
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">持续时间(分钟)</label>
+            <input type="number" class="form-input" v-model="alertForm.duration" placeholder="5">
+            <div class="form-hint">指标超过阈值持续此时间才触发告警</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">通知渠道</label>
+            <div style="display:flex;gap:12px;">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" value="dingtalk" v-model="alertForm.channels"> 钉钉
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" value="wechat" v-model="alertForm.channels"> 企业微信
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" value="email" v-model="alertForm.channels"> 邮件
+              </label>
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" value="sms" v-model="alertForm.channels"> 短信
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">告警冷却(分钟)</label>
+            <input type="number" class="form-input" v-model="alertForm.cooldown" placeholder="30">
+            <div class="form-hint">同一告警触发后的冷却时间</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-default" @click="alertModalVisible = false">取消</button>
+          <button class="btn btn-primary" @click="saveAlert">{{ editingAlert ? '保存修改' : '创建规则' }}</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, computed } = Vue
+
+    createApp({
+      setup() {
+        // Current Page
+        const currentPage = ref('dashboard')
+        const pageTitles = {
+          dashboard: '概览',
+          tasks: '任务管理',
+          executors: '执行器',
+          executions: '执行记录',
+          monitor: '监控中心',
+          alerts: '告警管理',
+          settings: '系统设置'
+        }
+
+        function showPage(page) {
+          currentPage.value = page
+        }
+
+        // Dashboard Data
+        const weekData = [
+          { label: '周一', value: 8.5, percent: 70 },
+          { label: '周二', value: 9.2, percent: 76 },
+          { label: '周三', value: 7.5, percent: 62 },
+          { label: '周四', value: 10.8, percent: 89 },
+          { label: '周五', value: 9.5, percent: 78 },
+          { label: '周六', value: 6.2, percent: 51 },
+          { label: '周日', value: 5.8, percent: 48 }
+        ]
+
+        const taskTypes = [
+          { name: 'Shell', percent: 35, color: '#1890ff' },
+          { name: 'HTTP', percent: 28, color: '#52c41a' },
+          { name: 'Java', percent: 20, color: '#fa8c16' },
+          { name: 'Python', percent: 12, color: '#722ed1' },
+          { name: 'SQL', percent: 5, color: '#eb2f96' }
+        ]
+
+        const recentExecutions = [
+          { id: 'ins_001', taskName: '数据同步-订单表', type: 'Shell', statusClass: 'success', statusText: '✅ 成功', executor: 'exec-05', startTime: '2026-07-09 14:30:00', duration: '12.3s' },
+          { id: 'ins_002', taskName: '报表生成-日报', type: 'Python', statusClass: 'running', statusText: '🔄 运行中', executor: 'exec-08', startTime: '2026-07-09 14:28:15', duration: '45s' },
+          { id: 'ins_003', taskName: '库存同步', type: 'HTTP', statusClass: 'failed', statusText: '❌ 失败', executor: 'exec-03', startTime: '2026-07-09 14:25:00', duration: '3.2s' },
+          { id: 'ins_004', taskName: '日志采集-错误日志', type: 'Java', statusClass: 'success', statusText: '✅ 成功', executor: 'exec-02', startTime: '2026-07-09 14:20:00', duration: '8.1s' },
+          { id: 'ins_005', taskName: '数据库备份', type: 'SQL', statusClass: 'pending', statusText: '⏸️ 待执行', executor: '-', startTime: '2026-07-09 14:15:00', duration: '-' }
+        ]
+
+        // Tasks Data
+        const taskSearch = ref('')
+        const taskTypeFilter = ref('')
+        const taskStatusFilter = ref('')
+        const taskModalVisible = ref(false)
+        const editingTask = ref(null)
+
+        const taskForm = ref({
+          name: '', type: 'shell', priority: 2, desc: '', scheduleType: 'cron', cron: '0 30 2 * * *',
+          timeout: 3600, maxInstances: 1, script: '', retryEnabled: true, maxRetries: 3, retryStrategy: 'exponential'
+        })
+
+        const taskTypeOptions = [
+          { value: 'shell', label: 'Shell' },
+          { value: 'java', label: 'Java' },
+          { value: 'http', label: 'HTTP' },
+          { value: 'python', label: 'Python' },
+          { value: 'sql', label: 'SQL' }
+        ]
+
+        const tasks = ref([
+          { id: 1, name: '数据同步-订单表', desc: '同步订单数据到数据仓库', type: 'Shell', cron: '0 30 2 * * *', priority: 1, enabled: true, nextRun: '2026-07-10 02:30:00' },
+          { id: 2, name: '报表生成-日报', desc: '生成每日销售报表', type: 'Python', cron: '0 0 9 * * *', priority: 2, enabled: true, nextRun: '2026-07-10 09:00:00' },
+          { id: 3, name: '库存同步', desc: '同步库存数据', type: 'HTTP', cron: '0 */5 * * * *', priority: 0, enabled: true, nextRun: '每5分钟' },
+          { id: 4, name: '数据库备份', desc: '每日数据库全量备份', type: 'SQL', cron: '0 0 3 * * *', priority: 0, enabled: false, nextRun: '2026-07-10 03:00:00' },
+          { id: 5, name: '日志采集', desc: '采集应用日志到ES', type: 'Java', cron: '0 */10 * * * *', priority: 2, enabled: true, nextRun: '每10分钟' }
+        ])
+
+        const filteredTasks = computed(() => {
+          return tasks.value.filter(t => {
+            if (taskSearch.value && !t.name.includes(taskSearch.value)) return false
+            if (taskTypeFilter.value && t.type !== taskTypeFilter.value) return false
+            if (taskStatusFilter.value === 'enabled' && !t.enabled) return false
+            if (taskStatusFilter.value === 'paused' && t.enabled) return false
+            return true
+          })
+        })
+
+        function showTaskModal(task = null) {
+          editingTask.value = task
+          if (task) {
+            taskForm.value = { ...task }
+          } else {
+            taskForm.value = { name: '', type: 'shell', priority: 2, desc: '', scheduleType: 'cron', cron: '0 30 2 * * *', timeout: 3600, maxInstances: 1, script: '', retryEnabled: true, maxRetries: 3, retryStrategy: 'exponential' }
+          }
+          taskModalVisible.value = true
+        }
+
+        function editTask(task) { showTaskModal(task) }
+
+        function saveTask() {
+          if (!taskForm.value.name) {
+            alert('请输入任务名称')
+            return
+          }
+          if (editingTask.value) {
+            const idx = tasks.value.findIndex(t => t.id === editingTask.value.id)
+            if (idx !== -1) tasks.value[idx] = { ...tasks.value[idx], ...taskForm.value }
+          } else {
+            tasks.value.push({ id: tasks.value.length + 1, ...taskForm.value, enabled: true })
+          }
+          taskModalVisible.value = false
+        }
+
+        function executeTask(task) { alert(`触发任务: ${task.name}`) }
+        function deleteTask(task) { tasks.value = tasks.value.filter(t => t.id !== task.id) }
+
+        // Executors Data
+        const executorFilter = ref('all')
+        const executorSearch = ref('')
+        const executorDrawerVisible = ref(false)
+        const currentExecutor = ref(null)
+
+        const executors = ref([
+          { id: 'exec-01', name: '执行器-01', type: 'Shell', ip: '10.0.1.101', status: 'online', load: 45, cpu: 78, memory: 62, lastHeartbeat: '14:40:00', registeredAt: '2026-06-24 10:00:00', labels: { env: 'prod', team: 'ops' } },
+          { id: 'exec-02', name: '执行器-02', type: 'Java', ip: '10.0.1.102', status: 'online', load: 60, cpu: 45, memory: 85, lastHeartbeat: '14:40:00', registeredAt: '2026-06-24 10:00:00', labels: { env: 'prod', gpu: 'true' } },
+          { id: 'exec-03', name: '执行器-03', type: 'HTTP', ip: '10.0.1.103', status: 'busy', load: 85, cpu: 92, memory: 70, lastHeartbeat: '14:40:00', registeredAt: '2026-06-24 10:00:00', labels: { env: 'prod' } },
+          { id: 'exec-04', name: '执行器-04', type: 'Python', ip: '10.0.1.104', status: 'online', load: 20, cpu: 15, memory: 40, lastHeartbeat: '14:40:00', registeredAt: '2026-06-24 10:00:00', labels: { env: 'staging' } },
+          { id: 'exec-05', name: '执行器-05', type: 'Shell', ip: '10.0.1.105', status: 'offline', load: 0, cpu: 0, memory: 0, lastHeartbeat: '12:00:00', registeredAt: '2026-06-24 10:00:00', labels: { env: 'dev' } }
+        ])
+
+        const onlineExecutors = computed(() => executors.value.filter(e => e.status === 'online'))
+        const busyExecutors = computed(() => executors.value.filter(e => e.status === 'busy'))
+        const offlineExecutors = computed(() => executors.value.filter(e => e.status === 'offline'))
+
+        const filteredExecutors = computed(() => {
+          let result = executors.value
+          if (executorFilter.value !== 'all') result = result.filter(e => e.status === executorFilter.value)
+          if (executorSearch.value) result = result.filter(e => e.id.includes(executorSearch.value) || e.name.includes(executorSearch.value))
+          return result
+        })
+
+        function getExecutorStatusClass(status) {
+          return { online: 'success', busy: 'warning', offline: 'failed' }[status] || 'pending'
+        }
+
+        function getExecutorStatusText(status) {
+          return { online: '🟢 在线', busy: '🟡 繁忙', offline: '🔴 离线' }[status] || status
+        }
+
+        function getLoadProgressClass(load) {
+          if (load >= 90) return 'progress-danger'
+          if (load >= 70) return 'progress-warning'
+          return 'progress-success'
+        }
+
+        function getLabelClass(key) {
+          return { env: 'tag-blue', team: 'tag-green', region: 'tag-orange', gpu: 'tag-gray' }[key] || 'tag-gray'
+        }
+
+        function showExecutorDetail(exec) {
+          currentExecutor.value = exec
+          executorDrawerVisible.value = true
+        }
+
+        // Executions Data
+        const executionDrawerVisible = ref(false)
+        const currentExecution = ref(null)
+
+        const executions = ref([
+          { id: 'ins_20260709001', taskName: '数据同步-订单表', statusClass: 'success', statusText: '✅ 成功', triggerType: 'Cron', executor: 'exec-05', startTime: '2026-07-09 14:30:00', endTime: '2026-07-09 14:30:12', duration: '12.3s' },
+          { id: 'ins_20260709002', taskName: '报表生成-日报', statusClass: 'running', statusText: '🔄 运行中', triggerType: 'Cron', executor: 'exec-08', startTime: '2026-07-09 14:28:15', endTime: '-', duration: '45s' },
+          { id: 'ins_20260709003', taskName: '库存同步', statusClass: 'failed', statusText: '❌ 失败', triggerType: 'API', executor: 'exec-03', startTime: '2026-07-09 14:25:00', endTime: '2026-07-09 14:25:03', duration: '3.2s' },
+          { id: 'ins_20260709004', taskName: '日志采集-错误日志', statusClass: 'success', statusText: '✅ 成功', triggerType: 'Cron', executor: 'exec-02', startTime: '2026-07-09 14:20:00', endTime: '2026-07-09 14:20:08', duration: '8.1s' },
+          { id: 'ins_20260709005', taskName: '数据库备份', statusClass: 'pending', statusText: '⏸️ 待执行', triggerType: 'Cron', executor: '-', startTime: '2026-07-09 14:15:00', endTime: '-', duration: '-' }
+        ])
+
+        function showExecutionDetail(exec) {
+          currentExecution.value = exec
+          executionDrawerVisible.value = true
+        }
+
+        function rerunExecution(exec) {
+          alert(`重新执行: ${exec.id}`)
+          executionDrawerVisible.value = false
+        }
+
+        // Monitor Data
+        const systemMetrics = ref({
+          scheduledToday: '5,432',
+          avgDelay: '32',
+          activeWorkers: '2,150',
+          memoryUsage: '78'
+        })
+
+        const loadTrend = [
+          { time: '14:00', value: 45 }, { time: '14:05', value: 52 }, { time: '14:10', value: 48 },
+          { time: '14:15', value: 65 }, { time: '14:20', value: 58 }, { time: '14:25', value: 72 },
+          { time: '14:30', value: 68 }, { time: '14:35', value: 75 }, { time: '14:40', value: 70 }
+        ]
+
+        const services = ref([
+          { name: 'Scheduler', detail: '调度服务 · 3节点', status: 'online', statusText: '● 健康' },
+          { name: 'Executor', detail: '执行服务 · 20节点', status: 'online', statusText: '● 健康' },
+          { name: 'Admin', detail: '管理服务 · 2节点', status: 'online', statusText: '● 健康' },
+          { name: 'Monitor', detail: '监控服务 · 2节点', status: 'online', statusText: '● 采集中' }
+        ])
+
+        const executorRanking = ref([
+          { id: 'exec-03', type: 'HTTP', load: 85, todayCount: 156, avgDuration: '245ms' },
+          { id: 'exec-02', type: 'Java', load: 72, todayCount: 89, avgDuration: '1.2s' },
+          { id: 'exec-01', type: 'Shell', load: 58, todayCount: 234, avgDuration: '320ms' },
+          { id: 'exec-04', type: 'Python', load: 35, todayCount: 45, avgDuration: '2.1s' },
+          { id: 'exec-05', type: 'Shell', load: 12, todayCount: 23, avgDuration: '180ms' }
+        ])
+
+        // Alerts Data
+        const alertFilter = ref('all')
+        const alertModalVisible = ref(false)
+        const editingAlert = ref(null)
+
+        const alertForm = ref({
+          name: '', severity: 'critical', metric: 'task_failure_rate', operator: '>', threshold: 10, duration: 5, channels: ['dingtalk'], cooldown: 30
+        })
+
+        const alertRules = ref([
+          { id: 1, name: '任务执行失败告警', desc: '监控任务执行失败率', severity: 'critical', severityText: '🔴 严重', metric: 'task_failure_rate', operator: '>', threshold: 10, duration: 5, channels: ['钉钉', '邮件'], enabled: true },
+          { id: 2, name: '执行器负载过高', desc: '执行器负载超过90%', severity: 'warning', severityText: '🟡 警告', metric: 'executor_load', operator: '>', threshold: 90, duration: 2, channels: ['企业微信'], enabled: true },
+          { id: 3, name: '调度延迟告警', desc: '任务调度延迟超过1秒', severity: 'warning', severityText: '🟡 警告', metric: 'schedule_delay', operator: '>', threshold: 1000, duration: 1, channels: ['钉钉'], enabled: true },
+          { id: 4, name: '执行超时告警', desc: '任务执行超时', severity: 'critical', severityText: '🔴 严重', metric: 'task_timeout', operator: '>', threshold: 5, duration: 5, channels: ['钉钉', '短信'], enabled: false }
+        ])
+
+        const enabledAlertCount = computed(() => alertRules.value.filter(r => r.enabled).length)
+        const disabledAlertCount = computed(() => alertRules.value.filter(r => !r.enabled).length)
+
+        const filteredAlertRules = computed(() => {
+          if (alertFilter.value === 'all') return alertRules.value
+          if (alertFilter.value === 'enabled') return alertRules.value.filter(r => r.enabled)
+          return alertRules.value.filter(r => !r.enabled)
+        })
+
+        function showAlertModal(rule = null) {
+          editingAlert.value = rule
+          if (rule) {
+            alertForm.value = { ...rule }
+          } else {
+            alertForm.value = { name: '', severity: 'critical', metric: 'task_failure_rate', operator: '>', threshold: 10, duration: 5, channels: ['dingtalk'], cooldown: 30 }
+          }
+          alertModalVisible.value = true
+        }
+
+        function editAlert(rule) { showAlertModal(rule) }
+
+        function saveAlert() {
+          if (!alertForm.value.name) {
+            alert('请输入规则名称')
+            return
+          }
+          if (editingAlert.value) {
+            const idx = alertRules.value.findIndex(r => r.id === editingAlert.value.id)
+            if (idx !== -1) alertRules.value[idx] = { ...alertRules.value[idx], ...alertForm.value }
+          } else {
+            alertRules.value.push({ id: alertRules.value.length + 1, ...alertForm.value, severityText: alertForm.value.severity === 'critical' ? '🔴 严重' : '🟡 警告' })
+          }
+          alertModalVisible.value = false
+        }
+
+        function deleteAlert(rule) { alertRules.value = alertRules.value.filter(r => r.id !== rule.id) }
+
+        return {
+          currentPage, pageTitles, showPage,
+          weekData, taskTypes, recentExecutions,
+          taskSearch, taskTypeFilter, taskStatusFilter, tasks, filteredTasks,
+          taskModalVisible, editingTask, taskForm, taskTypeOptions,
+          showTaskModal, editTask, saveTask, executeTask, deleteTask,
+          executorFilter, executorSearch, executors, filteredExecutors, onlineExecutors, busyExecutors, offlineExecutors,
+          executorDrawerVisible, currentExecutor,
+          getExecutorStatusClass, getExecutorStatusText, getLoadProgressClass, getLabelClass, showExecutorDetail,
+          executionDrawerVisible, currentExecution, executions, showExecutionDetail, rerunExecution,
+          systemMetrics, loadTrend, services, executorRanking,
+          alertFilter, alertRules, filteredAlertRules, enabledAlertCount, disabledAlertCount,
+          alertModalVisible, editingAlert, alertForm,
+          showAlertModal, editAlert, saveAlert, deleteAlert
+        }
+      }
+    }).mount('#app')
+  </script>
+</body>
+</html>

@@ -1,0 +1,104 @@
+@startuml 02-container
+!include hive-theme.puml
+
+title 蜂巢 Hive Scheduler — C4 Level 2: Container View
+
+top to bottom direction
+
+' ====== 接入层 ======
+package "接入层 (Edge Layer)" {
+    rectangle "Web 控制台\nVue3 + AntD\n[Container: SPA]" as Web
+    rectangle "REST API\nGin\n[Container: Go]" as REST
+    rectangle "gRPC API\n[Container: Go]" as GRPC
+    rectangle "WebSocket\n实时日志\n[Container: Go]" as WSS
+    rectangle "OpenAPI\nSwagger UI\n[Container: Static]" as OAS
+}
+
+' ====== 核心服务层 ======
+package "核心服务层 (Core Layer)" {
+    rectangle "API Gateway\n限流/鉴权/熔断/灰度\n[Go]" <<hive-service>> as GW
+    rectangle "Scheduler 集群\n(3 节点, 1 Leader)\n时间轮/分片/选举\n[Go]" <<hive-service>> as Sch
+    rectangle "Executor 集群\n(N 节点, 无状态)\nWorker Pool/隔离执行\n[Go]" <<hive-service>> as Exec
+    rectangle "Monitor 服务\n指标/告警/审计\n[Go]" <<hive-service>> as Mon
+    rectangle "Admin 服务\n任务 CRUD/权限\n[Go]" <<hive-service>> as Adm
+}
+
+' ====== 基础设施层 ======
+package "基础设施层 (Infra Layer)" {
+    database "Etcd\n3 节点" <<etcd>> as Etcd
+    database "MySQL\n主 + 2 从" <<mysql>> as MySQL
+    database "Redis\n16 分片" <<redis>> as Redis
+    queue    "Kafka\n(可选, 日志流)" <<kafka>> as Kfk
+}
+
+' ====== 可观测性 ======
+package "可观测性 (Observability)" {
+    rectangle "Prometheus\n[Metrics]" as Prom
+    rectangle "Grafana\n[Dashboards]" as Graf
+    rectangle "Loki / ELK\n[Logs]" as Loki
+    rectangle "Jaeger\n[Traces]" as Jaeger
+}
+
+' ====== 关系：接入层 → 网关 ======
+Web   --> GW : "HTTPS"
+REST  --> GW
+GRPC  --> GW
+WSS   --> GW
+OAS   --> GW
+
+' ====== 关系：网关 → 核心服务 ======
+GW --> Sch  : "gRPC\n(任务提交/查询)"
+GW --> Adm  : "gRPC\n(任务管理)"
+GW --> Mon  : "HTTP\n(指标/告警查询)"
+
+' ====== 关系：核心服务之间 ======
+Sch  --> Exec : "gRPC\n(任务派发/状态回报)"
+Sch  --> Etcd : "Leader 选举\n服务发现\n[HTTP/gRPC]"
+Sch  --> MySQL : "任务元数据\n实例状态"
+Sch  --> Redis : "任务队列\n分布式锁"
+Exec --> MySQL : "实例状态上报\n执行结果"
+Exec --> Redis : "拉取任务\n心跳上报"
+Mon  --> MySQL : "审计/历史查询"
+Mon  --> Prom  : "查询指标"
+Mon  --> Loki  : "查询日志"
+Adm  --> MySQL : "任务元数据"
+Adm  --> Etcd  : "配置中心"
+
+' ====== 可观测性数据流向 ======
+GW   ..> Prom  : "/metrics"
+Sch  ..> Prom
+Exec ..> Prom
+Mon  ..> Prom
+GW   ..> Loki  : "结构化日志"
+Sch  ..> Loki
+Exec ..> Loki
+Mon  ..> Loki
+GW   ..> Jaeger : "OTel trace"
+Sch  ..> Jaeger
+Exec ..> Jaeger
+
+Prom  --> Graf : "拉取"
+Loki  --> Graf : "查询"
+
+' ====== 注释 ======
+note right of Sch
+  **Leader 选举**
+  Etcd Lease TTL=10s
+  Renew=3s
+  切换 < 3s
+end note
+
+note right of Exec
+  **无状态**
+  Worker 数 = CPU × 4
+  支持任意执行器
+  (Java/Shell/HTTP/Python/SQL)
+end note
+
+note bottom of Redis
+  **任务队列**
+  16 分片, Pull 模型
+  P99 延迟 < 1ms
+end note
+
+@enduml

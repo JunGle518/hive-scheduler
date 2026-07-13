@@ -1,0 +1,16 @@
+app:
+  name: gateway
+  port: 8080
+
+jwt:
+  secret: "${JWT_SECRET}"
+  expiry: 24h
+
+rate_limit:
+  enabled: true
+  rps: 1000
+
+database:
+  dsn: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/hive_scheduler?parseTime=true&charset=utf8mb4
+  max_open_conns: 100
+  max_idle_conns: 10

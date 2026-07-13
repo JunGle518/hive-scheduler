@@ -1,0 +1,116 @@
+@startuml 07-multi-region
+!include hive-theme.puml
+
+title 蜂巢 — 多活部署拓扑 (主备模式)
+
+top to bottom direction
+
+' ====== 入口 ======
+cloud "用户/客户端\n(全球)" as Users
+
+rectangle "Global DNS\nGeoDNS / 智能解析" as DNS
+
+' ====== 三大机房 ======
+package "**华东机房 (主)**\nRegion: cn-east-1" #E3F2FD {
+    rectangle "Nginx ×3\nLB" as NG1
+    rectangle "Gateway ×3" as GW1
+    rectangle "Scheduler ×3\n(1 Leader + 2 Follower)" as Sch1 #FFCDD2
+    rectangle "Executor ×10" as Ex1
+    database "MySQL\nMaster" as M1 #FFE0B2
+    database "Redis ×3\n(主)" as R1 #FFE0B2
+    database "Etcd ×3\n(主集群)" as E1 #FFE0B2
+}
+
+package "**华南机房 (备)**\nRegion: cn-south-1" #FFF3E0 {
+    rectangle "Nginx ×3" as NG2
+    rectangle "Gateway ×3" as GW2
+    rectangle "Scheduler ×3\n(Follower Only)" as Sch2 #C8E6C9
+    rectangle "Executor ×5" as Ex2
+    database "MySQL\nSlave 1" as M2 #FFE0B2
+    database "Redis ×3\n(从)" as R2 #FFE0B2
+}
+
+package "**华北机房 (备)**\nRegion: cn-north-1" #FFF3E0 {
+    rectangle "Nginx ×3" as NG3
+    rectangle "Gateway ×3" as GW3
+    rectangle "Scheduler ×3\n(Follower Only)" as Sch3 #C8E6C9
+    rectangle "Executor ×5" as Ex3
+    database "MySQL\nSlave 2" as M3 #FFE0B2
+    database "Redis ×3\n(从)" as R3 #FFE0B2
+}
+
+' ====== 跨机房同步 ======
+package "**跨机房数据同步**" #ECEFF1 {
+    database "DTS / Binlog\nMySQL 同步" as DTS
+    queue    "Redis\n主从同步" as RDS
+    rectangle "Etcd\n(仅主机房选举)" as ES
+}
+
+' ====== 关系 ======
+Users   --> DNS : "接入"
+DNS    --> NG1  : "华东优先\n(GeoIP)"
+DNS    --> NG2  : "故障时切"
+DNS    --> NG3  : "故障时切"
+
+NG1    --> GW1
+NG2    --> GW2
+NG3    --> GW3
+
+GW1    --> Sch1 : "本地"
+GW2    --> Sch2 : "本地"
+GW3    --> Sch3 : "本地"
+
+Sch1   --> Ex1  : "派发"
+Sch2   --> Ex2  : "(备) 接收读流量"
+Sch3   --> Ex3  : "(备) 接收读流量"
+
+Sch1   --> M1   : "读写"
+Sch1   --> R1   : "读写"
+Sch1   --> E1   : "Leader 选举"
+
+Sch2   --> M2   : "读 (走 Slave)"
+Sch3   --> M3   : "读 (走 Slave)"
+
+' ====== 数据同步 ======
+M1 <--> DTS : "Binlog 同步"
+M1 --> M2
+M1 --> M3
+
+R1 <--> RDS : "主从同步"
+R1 --> R2
+R1 --> R3
+
+E1 ..> ES : "主 Etcd 集群\n(备机房不参与选举)"
+
+' ====== 注释 ======
+note right of Sch1
+  **主机房角色**
+  ✅ Leader 选举
+  ✅ 写操作
+  ✅ 调度触发
+end note
+
+note right of Sch2
+  **备机房角色**
+  ✅ 读 API (查询/历史)
+  ✅ 备份 Executor
+  ❌ 不参与 Leader 选举
+  ❌ 不写任务
+end note
+
+note bottom of Sch1 #FFF8E1
+  **为什么主备而不是双活?**
+  双活会引发任务重复触发问题
+  (两个机房各自派发同一任务)
+  主备模式用一致性换简单性
+  查询流量分担充分利用备机房资源
+end note
+
+note bottom of DTS
+  **同步策略**
+  * MySQL: 准实时 (< 1s)
+  * Redis: 最终一致 (10s)
+  * 切换时 RPO < 1s, RTO < 30s
+end note
+
+@enduml

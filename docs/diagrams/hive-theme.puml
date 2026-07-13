@@ -1,0 +1,86 @@
+' 蜂巢 PlantUML 主题 - 所有图统一引用
+' 用法：!include hive-theme.puml
+
+' ====== 主题变量 ======
+!$BRAND_PRIMARY   = "#1E88E5"
+!$BRAND_SECONDARY = "#FF9800"
+!$BRAND_SUCCESS   = "#43A047"
+!$BRAND_DANGER    = "#E53935"
+!$BRAND_NEUTRAL   = "#546E7A"
+!$BRAND_LIGHT     = "#ECEFF1"
+!$BRAND_DARK      = "#263238"
+
+' ====== 全局样式 ======
+skinparam defaultFontName       "Microsoft YaHei, PingFang SC, Helvetica, sans-serif"
+skinparam defaultFontSize       14
+skinparam defaultFontColor      $BRAND_DARK
+skinparam backgroundColor       white
+skinparam shadowing             false
+skinparam roundCorner           8
+skinparam dpi                  150
+skinparam padding               8
+skinparam nodesep               30
+skinparam ranksep               40
+skinparam ArrowColor            $BRAND_NEUTRAL
+skinparam ArrowThickness        1.5
+
+' ====== 通用样式预设 ======
+skinparam rectangle {
+    BackgroundColor          white
+    BorderColor              $BRAND_NEUTRAL
+    FontColor                $BRAND_DARK
+    FontStyle                bold
+}
+
+skinparam database {
+    BackgroundColor          $BRAND_LIGHT
+    BorderColor              $BRAND_PRIMARY
+    FontColor                $BRAND_DARK
+}
+
+skinparam queue {
+    BackgroundColor          $BRAND_LIGHT
+    BorderColor              $BRAND_SECONDARY
+}
+
+skinparam cloud {
+    BackgroundColor          #F5F7FA
+    BorderColor              $BRAND_NEUTRAL
+}
+
+skinparam node {
+    BackgroundColor          white
+    BorderColor              $BRAND_NEUTRAL
+}
+
+skinparam component {
+    BackgroundColor          white
+    BorderColor              $BRAND_PRIMARY
+}
+
+skinparam package {
+    BackgroundColor          #FAFAFA
+    BorderColor              $BRAND_NEUTRAL
+}
+
+skinparam frame {
+    BackgroundColor          #F5F7FA
+    BorderColor              $BRAND_NEUTRAL
+    BorderThickness          2
+}
+
+skinparam note {
+    BackgroundColor          #FFF8E1
+    BorderColor              $BRAND_SECONDARY
+}
+
+' ====== 自定义样式（宏） ======
+!unquoted function HIVE_COMPONENT($alias, $label, $color = "$BRAND_PRIMARY")
+  rectangle "==$label" <<hive-component>> as $alias #white
+!endfunction
+
+!unquoted function HIVE_SERVICE($alias, $label)
+  rectangle "==$label" <<hive-service>> as $alias
+!endfunction
+
+skinparam stereotypeCBackgroundColor white

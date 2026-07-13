@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" width="1400" height="1000" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <title>蜂巢 - 限流/熔断/降级防护层级</title>
+
+  <defs>
+    <linearGradient id="layer-orange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB74D"/>
+      <stop offset="100%" stop-color="#FB8C00"/>
+    </linearGradient>
+    <linearGradient id="layer-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#E53935"/>
+    </linearGradient>
+    <linearGradient id="layer-green" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#66BB6A"/>
+      <stop offset="100%" stop-color="#43A047"/>
+    </linearGradient>
+    <linearGradient id="layer-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#42A5F5"/>
+      <stop offset="100%" stop-color="#1E88E5"/>
+    </linearGradient>
+    <linearGradient id="layer-purple" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#AB47BC"/>
+      <stop offset="100%" stop-color="#8E24AA"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474F"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="1000" fill="#FAFAFA"/>
+
+  <text x="700" y="50" text-anchor="middle" font-size="32" font-weight="900" fill="#263238">
+    蜂巢 · 五层防护体系
+  </text>
+  <text x="700" y="80" text-anchor="middle" font-size="14" fill="#546E7A">
+    限流 → 熔断 → 隔离 → 业务 → 降级 · 层层递进
+  </text>
+
+  <!-- ====== 客户端流量 ====== -->
+  <g transform="translate(500, 120)">
+    <rect width="400" height="60" rx="30" fill="#37474F"/>
+    <text x="200" y="38" text-anchor="middle" font-size="18" font-weight="700" fill="white">
+      客户端流量 (60,000+ QPS)
+    </text>
+  </g>
+
+  <!-- 箭头 -->
+  <line x1="700" y1="180" x2="700" y2="230" stroke="#37474F" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- ====== Layer 1: 限流 ====== -->
+  <g transform="translate(100, 230)">
+    <rect width="1200" height="120" rx="10" fill="url(#layer-orange)" filter="url(#shadow)"/>
+    <rect width="6" height="120" fill="#E65100"/>
+
+    <text x="30" y="40" font-size="22" font-weight="900" fill="white">第 1 道 · 限流 (Rate Limiting)</text>
+    <text x="30" y="65" font-size="13" fill="white" opacity="0.9">入口问题：别进来太多</text>
+
+    <g transform="translate(280, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#E65100">令牌桶算法</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">Redis Lua 原子</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">P99 &lt; 0.5ms</text>
+    </g>
+
+    <g transform="translate(500, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#E65100">维度</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">租户 / 应用</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">用户 / IP</text>
+    </g>
+
+    <g transform="translate(720, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#E65100">超限响应</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">HTTP 429</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">Retry-After</text>
+    </g>
+
+    <g transform="translate(940, 25)">
+      <rect width="230" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="115" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#E65100">响应头</text>
+      <text x="115" y="45" text-anchor="middle" font-size="11" fill="#5D4037">X-RateLimit-Limit</text>
+      <text x="115" y="60" text-anchor="middle" font-size="11" fill="#5D4037">X-RateLimit-Remaining</text>
+    </g>
+  </g>
+
+  <line x1="700" y1="350" x2="700" y2="395" stroke="#37474F" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- ====== Layer 2: 熔断 ====== -->
+  <g transform="translate(100, 395)">
+    <rect width="1200" height="120" rx="10" fill="url(#layer-red)" filter="url(#shadow)"/>
+    <rect width="6" height="120" fill="#B71C1C"/>
+
+    <text x="30" y="40" font-size="22" font-weight="900" fill="white">第 2 道 · 熔断 (Circuit Breaker)</text>
+    <text x="30" y="65" font-size="13" fill="white" opacity="0.9">出口问题：下游不行别硬调</text>
+
+    <!-- 三态 -->
+    <g transform="translate(280, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#B71C1C">Closed 正常</text>
+      <circle cx="40" cy="50" r="12" fill="#43A047"/>
+      <text x="40" y="55" text-anchor="middle" font-size="14" fill="white" font-weight="900">✓</text>
+      <text x="120" y="55" font-size="11" fill="#5D4037">正常服务</text>
+    </g>
+    <g transform="translate(500, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#B71C1C">Open 熔断</text>
+      <circle cx="40" cy="50" r="12" fill="#E53935"/>
+      <text x="40" y="55" text-anchor="middle" font-size="14" fill="white" font-weight="900">✗</text>
+      <text x="120" y="55" font-size="11" fill="#5D4037">快速失败</text>
+    </g>
+    <g transform="translate(720, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#B71C1C">Half-Open 探测</text>
+      <circle cx="40" cy="50" r="12" fill="#FB8C00"/>
+      <text x="40" y="55" text-anchor="middle" font-size="14" fill="white" font-weight="900">?</text>
+      <text x="120" y="55" font-size="11" fill="#5D4037">放 1 个试探</text>
+    </g>
+
+    <g transform="translate(940, 25)">
+      <rect width="230" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="115" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#B71C1C">阈值</text>
+      <text x="115" y="45" text-anchor="middle" font-size="11" fill="#5D4037">10s 窗口 · 错误率 &gt; 50%</text>
+      <text x="115" y="60" text-anchor="middle" font-size="11" fill="#5D4037">最少 20 请求</text>
+    </g>
+  </g>
+
+  <line x1="700" y1="515" x2="700" y2="560" stroke="#37474F" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- ====== Layer 3: 资源隔离 ====== -->
+  <g transform="translate(100, 560)">
+    <rect width="1200" height="100" rx="10" fill="url(#layer-green)" filter="url(#shadow)"/>
+    <rect width="6" height="100" fill="#1B5E20"/>
+
+    <text x="30" y="40" font-size="22" font-weight="900" fill="white">第 3 道 · 资源隔离 (Bulkhead)</text>
+    <text x="30" y="65" font-size="13" fill="white" opacity="0.9">限制爆炸半径</text>
+
+    <g transform="translate(340, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#1B5E20">线程池隔离</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">独立 goroutine pool</text>
+    </g>
+
+    <g transform="translate(580, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#1B5E20">连接池隔离</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">DB / Redis 独立池</text>
+    </g>
+
+    <g transform="translate(820, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#1B5E20">信号量隔离</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">并发数硬上限</text>
+    </g>
+
+    <g transform="translate(1060, 25)">
+      <rect width="120" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="60" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#1B5E20">沙箱</text>
+      <text x="60" y="45" text-anchor="middle" font-size="11" fill="#5D4037">Cgroups</text>
+    </g>
+  </g>
+
+  <line x1="700" y1="660" x2="700" y2="705" stroke="#37474F" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- ====== Layer 4: 业务处理 ====== -->
+  <g transform="translate(100, 705)">
+    <rect width="1200" height="100" rx="10" fill="url(#layer-blue)" filter="url(#shadow)"/>
+    <rect width="6" height="100" fill="#0D47A1"/>
+
+    <text x="30" y="40" font-size="22" font-weight="900" fill="white">第 4 道 · 业务处理 (Core)</text>
+    <text x="30" y="65" font-size="13" fill="white" opacity="0.9">调度主链路 · 永不降级</text>
+
+    <g transform="translate(340, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#0D47A1">任务触发</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">P0 · 保</text>
+    </g>
+
+    <g transform="translate(580, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#0D47A1">任务执行</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">P0 · 保</text>
+    </g>
+
+    <g transform="translate(820, 25)">
+      <rect width="220" height="60" rx="6" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#0D47A1">状态回报</text>
+      <text x="110" y="45" text-anchor="middle" font-size="11" fill="#5D4037">P0 · 保</text>
+    </g>
+  </g>
+
+  <line x1="700" y1="805" x2="700" y2="850" stroke="#37474F" stroke-width="3" marker-end="url(#arr)"/>
+
+  <!-- ====== Layer 5: 降级 ====== -->
+  <g transform="translate(100, 850)">
+    <rect width="1200" height="120" rx="10" fill="url(#layer-purple)" filter="url(#shadow)"/>
+    <rect width="6" height="120" fill="#4A148C"/>
+
+    <text x="30" y="40" font-size="22" font-weight="900" fill="white">第 5 道 · 降级 (Degradation)</text>
+    <text x="30" y="65" font-size="13" fill="white" opacity="0.9">内部问题：自己不行砍功能</text>
+
+    <g transform="translate(280, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#4A148C">触发信号</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">CPU &gt; 85%</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">错误率 &gt; 50%</text>
+    </g>
+
+    <g transform="translate(500, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#4A148C">分级</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">P0 保</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">P1-P5 可砍</text>
+    </g>
+
+    <g transform="translate(720, 25)">
+      <rect width="200" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="100" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#4A148C">降级动作</text>
+      <text x="100" y="45" text-anchor="middle" font-size="11" fill="#5D4037">fallback_to_db</text>
+      <text x="100" y="60" text-anchor="middle" font-size="11" fill="#5D4037">queue_local</text>
+    </g>
+
+    <g transform="translate(940, 25)">
+      <rect width="230" height="80" rx="6" fill="white" opacity="0.95"/>
+      <text x="115" y="25" text-anchor="middle" font-size="13" font-weight="700" fill="#4A148C">配置</text>
+      <text x="115" y="45" text-anchor="middle" font-size="11" fill="#5D4037">config/degrade.yaml</text>
+      <text x="115" y="60" text-anchor="middle" font-size="11" fill="#5D4037">双信号防抖</text>
+    </g>
+  </g>
+</svg>

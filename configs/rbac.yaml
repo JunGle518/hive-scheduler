@@ -1,0 +1,74 @@
+# ============================================
+# Hive Scheduler RBAC Configuration
+# ============================================
+# Each role maps to a list of permissions.
+# Available permissions are defined as constants in internal/admin/rbac.go.
+#
+# To add a custom role, define it here AND in the User table's
+# role column enum (see init.sql).
+#
+# This file is loaded at startup and replaces the hardcoded
+# RolePermissions map in the binary.
+# ============================================
+
+roles:
+  admin:
+    - namespace:create
+    - namespace:update
+    - namespace:delete
+    - namespace:view
+    - task:create
+    - task:update
+    - task:delete
+    - task:execute
+    - task:view
+    - dag:create
+    - dag:update
+    - dag:delete
+    - dag:execute
+    - dag:view
+    - executor:view
+    - executor:manage
+    - user:create
+    - user:update
+    - user:delete
+    - user:view
+    - alert:manage
+    - alert:view
+    - audit:view
+    - metrics:view
+
+  developer:
+    - namespace:view
+    - task:create
+    - task:update
+    - task:execute
+    - task:view
+    - dag:create
+    - dag:update
+    - dag:execute
+    - dag:view
+    - executor:view
+    - alert:view
+    - metrics:view
+
+  operator:
+    - namespace:view
+    - task:execute
+    - task:view
+    - dag:execute
+    - dag:view
+    - executor:view
+    - executor:manage
+    - alert:manage
+    - alert:view
+    - metrics:view
+
+  viewer:
+    - namespace:view
+    - task:view
+    - dag:view
+    - executor:view
+    - alert:view
+    - audit:view
+    - metrics:view

@@ -1,0 +1,92 @@
+@startuml 03-sequence-trigger
+!include hive-theme.puml
+
+title 蜂巢 — 任务触发全链路时序图
+
+skinparam sequence {
+    ArrowColor              $BRAND_NEUTRAL
+    ArrowThickness          1.5
+    LifeLineBorderColor     $BRAND_NEUTRAL
+    LifeLineBackgroundColor #FAFAFA
+    ParticipantBorderColor  $BRAND_PRIMARY
+    ParticipantBackgroundColor  white
+    ParticipantFontColor    $BRAND_DARK
+    ParticipantFontSize    13
+    ActorBorderColor        $BRAND_PRIMARY
+    GroupBorderColor        $BRAND_SECONDARY
+    GroupBackgroundColor    #FFF8E1
+}
+
+actor "业务客户端" as C
+participant "Gateway" as G
+participant "Scheduler\n(Leader)" as S
+database    "Etcd" as E
+database    "MySQL" as M
+database    "Redis\nQueue" as R
+participant "Executor\nWorker" as W
+participant "Monitor" as Mon
+
+== 1. 鉴权与限流 ==
+C   -> G   : POST /v1/task/trigger\n{task_id, params}
+note over G
+  JWT 验签 (2ms)
+  令牌桶限流 (0.5ms)
+  审计日志
+end note
+
+== 2. 提交调度 ==
+G   -> S   : gRPC SubmitTask\n{task_id, fire_time, params}
+activate S
+
+== 3. 抢锁 + 幂等 ==
+S   -> E   : AcquireLock(task_id+fire_time)\nTTL=10s
+E   --> S  : OK / FAIL
+note over S
+  防线 1: 分布式锁
+  失败 → 直接拒绝
+end note
+
+== 4. 写入实例 ==
+S   -> M   : INSERT INTO task_instance\n(task_id, fire_time, status='READY')
+note over M
+  防线 2: UNIQUE 索引
+  (task_id, fire_time)
+  重复 → 异常
+end note
+M   --> S  : instance_id / DuplicateError
+
+== 5. 入队 ==
+S   -> R   : LPUSH hive:queue:shard{N}\n{instance_id}
+R   --> S  : OK
+
+S   --> G  : {instance_id, status:'READY'}
+G   --> C  : 202 Accepted\n{instance_id, eta}
+deactivate S
+
+== 6. Executor 拉取 ==
+W   -> R   : BRPOP hive:queue:shard{N} 30s
+R   --> W  : {instance_id, ...}
+
+== 7. 执行任务 ==
+W   -> M   : UPDATE status='RUNNING'\nstarted_at=NOW()
+activate W
+note over W
+  Worker Pool
+  context.WithTimeout = 50s
+  隔离执行 (cgroups/ns)
+end note
+W   -> W   : 执行用户代码\n(Java/Shell/HTTP/Python/SQL)
+W   -> M   : UPDATE status='SUCCESS/FAILED'\nfinished_at, result, trace_id
+deactivate W
+
+== 8. 状态回报与监控 ==
+W   -> Mon : 上报执行指标\n{latency, exit_code, trace_id}
+Mon -> Mon : 计算 SLI\n触发告警 (如失败率超阈值)
+
+note over C, Mon
+  **业务幂等 (防线 3)**
+  业务方根据 execute_id 去重
+  即使前两道失效也能兜底
+end note
+
+@enduml

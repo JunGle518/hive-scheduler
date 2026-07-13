@@ -1,0 +1,231 @@
+# ============================================
+# Hive Scheduler - Full Stack
+# Includes: 4 services + MySQL + Redis + Etcd + (optional) Prometheus
+# Usage:
+#   docker compose up -d              # Start all
+#   docker compose logs -f scheduler  # Tail scheduler logs
+#   docker compose down -v            # Stop and remove volumes
+# ============================================
+
+x-go-common: &go-common
+  build:
+    context: .
+    dockerfile: Dockerfile
+  restart: unless-stopped
+  networks: [hive-net]
+  environment: &go-env
+    TZ: Asia/Shanghai
+    GIN_MODE: release
+  healthcheck:
+    interval: 30s
+    timeout: 5s
+    start_period: 30s
+    retries: 3
+
+services:
+  # ==========================================
+  # Dependencies
+  # ==========================================
+  mysql:
+    image: mysql:8.0
+    container_name: hive-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: hive_scheduler
+      MYSQL_USER: hive_rw
+      MYSQL_PASSWORD: hive123456
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --max_connections=500
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./scripts/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks: [hive-net]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uhive_rw", "-phive123456"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: hive-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks: [hive-net]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.11
+    container_name: hive-etcd
+    restart: unless-stopped
+    command:
+      - /usr/local/bin/etcd
+      - --data-dir=/etcd-data
+      - --name=node1
+      - --initial-advertise-peer-urls=http://etcd:2380
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --initial-cluster=node1=http://etcd:2380
+      - --initial-cluster-token=hive-etcd-cluster
+      - --initial-cluster-state=new
+    ports:
+      - "2379:2379"
+      - "2380:2380"
+    volumes:
+      - etcd-data:/etcd-data
+    networks: [hive-net]
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health", "--endpoints=http://localhost:2379"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ==========================================
+  # Application Services
+  # ==========================================
+  gateway:
+    <<: *go-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: gateway
+        VERSION: ${VERSION:-dev}
+        COMMIT: ${COMMIT:-unknown}
+        BUILD_TIME: ${BUILD_TIME:-unknown}
+    container_name: hive-gateway
+    image: hive-scheduler/gateway:latest
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      etcd:
+        condition: service_healthy
+    ports:
+      - "8085:8080"   # API
+      - "9090:9090"   # Metrics
+    command: ["/app/service", "--config", "/app/configs/docker/api.yaml"]
+    environment:
+      <<: *go-env
+      GIN_MODE: release
+
+  scheduler:
+    <<: *go-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: scheduler
+    container_name: hive-scheduler
+    image: hive-scheduler/scheduler:latest
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      etcd:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+      - "9091:9090"
+    command: ["/app/service", "--config", "/app/configs/docker/scheduler.yaml"]
+
+  monitor:
+    <<: *go-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: monitor
+    container_name: hive-monitor
+    image: hive-scheduler/monitor:latest
+    depends_on:
+      scheduler:
+        condition: service_started
+    ports:
+      - "8086:8080"
+    command: ["/app/service", "--config", "/app/configs/docker/monitor.yaml"]
+
+  executor:
+    <<: *go-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE: executor
+    container_name: hive-executor
+    image: hive-scheduler/executor:latest
+    depends_on:
+      etcd:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8087:8080"
+      - "9092:9090"
+    command: ["/app/service", "--config", "/app/configs/docker/executor.yaml"]
+
+  # ==========================================
+  # Observability (optional)
+  # ==========================================
+  prometheus:
+    image: prom/prometheus:v2.51.0
+    container_name: hive-prometheus
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "9093:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    networks: [hive-net]
+
+  grafana:
+    image: grafana/grafana:10.4.0
+    container_name: hive-grafana
+    restart: unless-stopped
+    profiles: ["monitoring"]
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    networks: [hive-net]
+
+# ==========================================
+# Volumes & Networks
+# ==========================================
+volumes:
+  mysql-data:
+  redis-data:
+  etcd-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  hive-net:
+    driver: bridge

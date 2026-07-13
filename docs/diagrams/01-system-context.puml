@@ -1,0 +1,74 @@
+@startuml 01-system-context
+!include hive-theme.puml
+
+title 蜂巢 Hive Scheduler — C4 Level 1: System Context
+
+top to bottom direction
+
+' ====== 角色（外部）======
+actor "业务开发人员\n(Business Dev)" as Dev
+actor "运维人员\n(SRE)" as SRE
+actor "值班人员\n(On-call)" as OnCall
+
+' ====== 业务系统 ======
+package "业务系统 (Client Systems)" {
+    rectangle "电商订单服务\n(Java)" as BizA
+    rectangle "数据同步服务\n(Go)" as BizB
+    rectangle "报表服务\n(Python)" as BizC
+}
+
+' ====== 蜂巢系统（核心）======
+rectangle "蜂巢分布式任务调度平台\n==Hive Scheduler" <<hive-system>> #E3F2FD {
+    note right of Hive
+      核心能力:
+      * 定时任务调度 (Cron)
+      * 异步任务派发
+      * 工作流编排 (DAG)
+      * 多语言执行
+      * 监控告警
+    end note
+}
+
+package "第三方通知通道\n(Notification Channels)" {
+    rectangle "钉钉" as DD
+    rectangle "飞书" as FS
+    rectangle "Slack" as SK
+    rectangle "PagerDuty" as PD
+    rectangle "Webhook" as WH
+}
+
+' ====== 外部基础设施 ======
+database "Etcd\n(集群 3 节点)" as Etcd
+database "MySQL\n(主从)" as MySQL
+database "Redis\n(16 分片)" as Redis
+
+' ====== 关系：业务系统 → 蜂巢 ======
+BizA --> Hive : "注册任务\n触发任务\n查询状态\n[gRPC/HTTP]"
+BizB --> Hive
+BizC --> Hive
+
+' ====== 关系：人员 → 蜂巢 ======
+Dev   --> Hive : "任务开发\nSDK 接入"
+SRE   --> Hive : "运维管理\n监控配置\n权限管理\n[HTTPS/Console]"
+OnCall --> Hive : "接收告警\n排查故障"
+
+' ====== 关系：蜂巢 → 通知通道 ======
+Hive --> DD  : "告警推送\n[HTTPS]"
+Hive --> FS
+Hive --> SK
+Hive --> PD  : "OnCall 升级\n[HTTPS]"
+Hive --> WH  : "自定义回调\n[HTTPS]"
+
+' ====== 关系：蜂巢 → 基础设施 ======
+Hive --> Etcd  : "Leader 选举\n服务发现\n配置中心"
+Hive --> MySQL : "任务存储\n执行历史\n审计日志"
+Hive --> Redis : "任务队列\n分布式锁\n限流计数"
+
+' ====== 图例 ======
+legend right
+  |= 颜色 |= 含义 |
+  | <#E3F2FD> | 蜂巢系统边界 |
+  | <#FFF8E1> | 注释/说明 |
+endlegend
+
+@enduml

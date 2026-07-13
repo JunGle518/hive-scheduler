@@ -1,0 +1,15 @@
+app:
+  name: scheduler
+  port: 8080
+
+etcd:
+  endpoints:
+    - 127.0.0.1:2379
+
+redis:
+  addr: 127.0.0.1:6379
+  password: ""
+  db: 0
+
+mysql:
+  dsn: ${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(${MYSQL_HOST}:${MYSQL_PORT})/hive_scheduler?parseTime=true&charset=utf8mb4

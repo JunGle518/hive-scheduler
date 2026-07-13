@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <title>蜂巢 Hive Scheduler Logo</title>
+  <desc>蜂巢品牌 Logo - 六边形蜂巢图案 + 中文字标</desc>
+
+  <defs>
+    <style>
+      :root {
+        --brand-primary: #1E88E5;
+        --brand-secondary: #FF9800;
+        --brand-dark: #263238;
+      }
+      .hex { fill: none; stroke: #1E88E5; stroke-width: 6; }
+      .hex-fill { fill: #1E88E5; fill-opacity: 0.15; }
+      .hex-accent { fill: #FF9800; fill-opacity: 0.25; stroke: #FF9800; stroke-width: 4; }
+      .logo-text {
+        font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+        font-weight: 900;
+        font-size: 72px;
+        fill: #263238;
+      }
+      .logo-sub {
+        font-family: 'Helvetica Neue', sans-serif;
+        font-weight: 700;
+        font-size: 24px;
+        fill: #546E7A;
+        letter-spacing: 4px;
+      }
+    </style>
+
+    <!-- 六边形图案 -->
+    <pattern id="hive-pattern" x="0" y="0" width="60" height="52" patternUnits="userSpaceOnUse">
+      <polygon class="hex" points="30,2 56,17 56,47 30,62 4,47 4,17"/>
+    </pattern>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="512" height="512" fill="#FAFAFA"/>
+
+  <!-- 蜂巢六边形群（中央高亮） -->
+  <g transform="translate(76, 50)">
+    <!-- 中心高亮六边形 -->
+    <polygon class="hex-accent" points="180,90 240,125 240,195 180,230 120,195 120,125"/>
+    <text x="180" y="170" text-anchor="middle"
+          font-family="Microsoft YaHei, sans-serif" font-size="48" font-weight="900" fill="#FF9800">蜂</text>
+
+    <!-- 外围 6 个六边形 -->
+    <polygon class="hex-fill hex" points="180,-10 240,25 240,95 180,130 120,95 120,25"/>
+    <polygon class="hex-fill hex" points="60,90 120,125 120,195 60,230 0,195 0,125"/>
+    <polygon class="hex-fill hex" points="300,90 360,125 360,195 300,230 240,195 240,125"/>
+    <polygon class="hex-fill hex" points="180,190 240,225 240,295 180,330 120,295 120,225"/>
+    <polygon class="hex-fill hex" points="60,190 120,225 120,295 60,330 0,295 0,225"/>
+    <polygon class="hex-fill hex" points="300,190 360,225 360,295 300,330 240,295 240,225"/>
+
+    <!-- 装饰小六边形 -->
+    <polygon class="hex" points="60,-10 120,25 120,95 60,130 0,95 0,25" opacity="0.5"/>
+    <polygon class="hex" points="300,-10 360,25 360,95 300,130 240,95 240,25" opacity="0.5"/>
+    <polygon class="hex" points="180,290 240,325 240,395 180,430 120,395 120,325" opacity="0.5"/>
+  </g>
+
+  <!-- 品牌文字 -->
+  <text x="256" y="445" text-anchor="middle" class="logo-text">蜂巢调度</text>
+  <text x="256" y="485" text-anchor="middle" class="logo-sub">HIVE SCHEDULER</text>
+</svg>

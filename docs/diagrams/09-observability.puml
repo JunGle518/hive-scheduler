@@ -1,0 +1,120 @@
+@startuml 09-observability
+!include hive-theme.puml
+
+title 蜂巢 — 可观测性架构 (Metrics / Logs / Traces)
+
+top to bottom direction
+
+' ====== 数据源 ======
+package "**数据源 (Data Sources)**\n所有组件内置 OTel SDK" #E3F2FD {
+    rectangle "Gateway" as GW
+    rectangle "Scheduler" as SCH
+    rectangle "Executor" as EX
+    rectangle "Monitor" as MON
+}
+
+' ====== Metrics 通道 ======
+package "**Metrics 通道**" #E8F5E9 {
+    database "Prometheus\n[时序数据库]\n抓取间隔: 15s\n保留: 30 天" as PROM
+    rectangle "Pushgateway\n(短任务上报)" as PGW
+    rectangle "Grafana\n[可视化]" as GRAF
+}
+
+' ====== Logs 通道 ======
+package "**Logs 通道**" #FFF3E0 {
+    queue "Fluent Bit\n[日志收集]\nDaemonSet" as FB
+    database "Loki\n[日志存储]\n或 ELK" as LOKI
+    rectangle "Loki\nQuery" as LQ
+}
+
+' ====== Traces 通道 ======
+package "**Traces 通道**" #FFEBEE {
+    rectangle "OTel Collector\n[采样聚合]" as OTC
+    database "Jaeger\n[Trace 存储]\n采样率: 10%" as JAEGER
+    rectangle "Jaeger UI" as JUI
+}
+
+' ====== 告警 ======
+package "**告警 (Alert)**" #FFEBEE {
+    rectangle "AlertManager\n[告警去重/分组]" as AM
+    actor "On-call\n值班人员" as OC
+    rectangle "钉钉 / 飞书\nSlack\nPagerDuty" as NOTI
+}
+
+' ====== 关系：Metrics ======
+GW   ..> PROM : "/metrics"
+SCH  ..> PROM
+EX   ..> PROM
+MON  ..> PROM
+EX   ..> PGW : "短任务\n(< 15s)"
+
+PROM --> GRAF : "查询"
+PROM --> AM   : "告警规则"
+
+' ====== 关系：Logs ======
+GW   ..> FB : "stdout JSON\n{trace_id, task_id}"
+SCH  ..> FB
+EX   ..> FB
+MON  ..> FB
+
+FB    --> LOKI : "推送"
+LOKI  --> LQ   : "查询"
+LQ    --> GRAF : "嵌入面板"
+
+' ====== 关系：Traces ======
+GW   ..> OTC : "OTLP"
+SCH  ..> OTC
+EX   ..> OTC
+
+OTC   --> JAEGER : "采样 10%"
+JAEGER --> JUI   : "查询"
+
+' ====== 关系：告警 ======
+AM    --> NOTI : "发送"
+NOTI  --> OC   : "通知"
+OC    --> JUI  : "排障"
+OC    --> LQ   : "查日志"
+
+' ====== 关键 SLI 注释 ======
+note right of PROM
+  **核心 SLI**
+  * hive_task_dispatch_total
+  * hive_task_latency_seconds (P50/P99)
+  * hive_task_failure_rate
+  * hive_queue_backlog
+  * hive_leader_election_total
+end note
+
+note right of LOKI
+  **日志格式 (JSON)**
+  ....
+  {
+    "ts": "2026-07-12T07:00:00Z",
+    "level": "INFO",
+    "trace_id": "abc123",
+    "task_id": "T10086",
+    "tenant_id": "acme",
+    "msg": "task dispatched"
+  }
+  ....
+end note
+
+note right of JAEGER
+  **关键 Span**
+  * HTTP API Span
+  * gRPC Submit Span
+  * Etcd Lock Span
+  * DB Insert Span
+  * Redis LPUSH Span
+  * Worker Execute Span
+end note
+
+note bottom of AM
+  **告警分级**
+  P0: 5min 内响应 (电话)
+  P1: 15min 内响应 (钉钉)
+  P2: 1h 内响应 (邮件)
+  P3: 24h 内响应 (周报)
+end note
+
+@enduml

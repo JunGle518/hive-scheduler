@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 700" width="1800" height="700" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <title>蜂巢 - 请求生命周期时序图</title>
+
+  <defs>
+    <linearGradient id="g-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#42A5F5"/>
+      <stop offset="100%" stop-color="#1E88E5"/>
+    </linearGradient>
+    <linearGradient id="g-orange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB74D"/>
+      <stop offset="100%" stop-color="#FF9800"/>
+    </linearGradient>
+    <linearGradient id="g-green" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#66BB6A"/>
+      <stop offset="100%" stop-color="#43A047"/>
+    </linearGradient>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474F"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#E53935"/>
+    </marker>
+  </defs>
+
+  <rect width="1800" height="700" fill="#FAFAFA"/>
+
+  <text x="900" y="45" text-anchor="middle" font-size="28" font-weight="900" fill="#263238">
+    蜂巢任务调度 · 请求全生命周期
+  </text>
+  <text x="900" y="72" text-anchor="middle" font-size="13" fill="#546E7A">
+    从客户端到执行完成 · 端到端 P99 &lt; 50ms
+  </text>
+
+  <!-- 时间轴 -->
+  <line x1="100" y1="150" x2="1750" y2="150" stroke="#37474F" stroke-width="3"/>
+  <text x="100" y="135" font-size="14" font-weight="700" fill="#37474F">T0</text>
+  <text x="1750" y="135" text-anchor="end" font-size="14" font-weight="700" fill="#37474F">T_end</text>
+
+  <!-- 7 个阶段 (时间轴上) -->
+  <g>
+    <!-- Stage 1: 客户端 -->
+    <line x1="200" y1="150" x2="200" y2="650" stroke="#1E88E5" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="200" cy="150" r="12" fill="#1E88E5"/>
+    <text x="200" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#1E88E5">① 客户端</text>
+    <text x="200" y="210" text-anchor="middle" font-size="11" fill="#546E7A">POST /v1/task/trigger</text>
+
+    <rect x="120" y="240" width="160" height="50" rx="6" fill="#E3F2FD" stroke="#1E88E5" stroke-width="2"/>
+    <text x="200" y="262" text-anchor="middle" font-size="11" fill="#1E88E5" font-weight="700">业务方发起</text>
+    <text x="200" y="278" text-anchor="middle" font-size="10" fill="#546E7A">{task_id, params}</text>
+
+    <!-- Stage 2: Gateway -->
+    <line x1="430" y1="150" x2="430" y2="650" stroke="#FF9800" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="430" cy="150" r="12" fill="#FF9800"/>
+    <text x="430" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#E65100">② API Gateway</text>
+    <text x="430" y="210" text-anchor="middle" font-size="11" fill="#546E7A">限流 + 鉴权</text>
+
+    <rect x="340" y="240" width="180" height="100" rx="6" fill="#FFF3E0" stroke="#FF9800" stroke-width="2"/>
+    <text x="430" y="262" text-anchor="middle" font-size="11" fill="#E65100" font-weight="700">JWT 验签 · 2ms</text>
+    <text x="430" y="282" text-anchor="middle" font-size="11" fill="#E65100" font-weight="700">令牌桶限流 · 0.5ms</text>
+    <text x="430" y="302" text-anchor="middle" font-size="11" fill="#E65100" font-weight="700">审计日志 · 1ms</text>
+    <text x="430" y="322" text-anchor="middle" font-size="10" fill="#546E7A">小计: 3.5ms</text>
+
+    <!-- Stage 3: Scheduler -->
+    <line x1="700" y1="150" x2="700" y2="650" stroke="#43A047" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="700" cy="150" r="12" fill="#43A047"/>
+    <text x="700" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#1B5E20">③ Scheduler</text>
+    <text x="700" y="210" text-anchor="middle" font-size="11" fill="#546E7A">调度编排</text>
+
+    <rect x="590" y="240" width="220" height="130" rx="6" fill="#E8F5E9" stroke="#43A047" stroke-width="2"/>
+    <text x="700" y="262" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="700">Etcd 加锁 · 1ms</text>
+    <text x="700" y="282" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="700">MySQL INSERT · 8ms</text>
+    <text x="700" y="302" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="700">Redis LPUSH · 1ms</text>
+    <text x="700" y="322" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="700">状态机推进</text>
+    <text x="700" y="350" text-anchor="middle" font-size="10" fill="#546E7A">小计: 10ms</text>
+
+    <!-- Stage 4: Redis Queue -->
+    <line x1="930" y1="150" x2="930" y2="650" stroke="#E53935" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="930" cy="150" r="12" fill="#E53935"/>
+    <text x="930" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#B71C1C">④ Redis 队列</text>
+    <text x="930" y="210" text-anchor="middle" font-size="11" fill="#546E7A">16 分片</text>
+
+    <rect x="840" y="240" width="180" height="80" rx="6" fill="#FFEBEE" stroke="#E53935" stroke-width="2"/>
+    <text x="930" y="262" text-anchor="middle" font-size="11" fill="#B71C1C" font-weight="700">List 持久化</text>
+    <text x="930" y="282" text-anchor="middle" font-size="11" fill="#B71C1C" font-weight="700">P99 &lt; 1ms</text>
+    <text x="930" y="302" text-anchor="middle" font-size="10" fill="#546E7A">天然背压</text>
+
+    <!-- Stage 5: Executor Pull -->
+    <line x1="1180" y1="150" x2="1180" y2="650" stroke="#8E24AA" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="1180" cy="150" r="12" fill="#8E24AA"/>
+    <text x="1180" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#4A148C">⑤ Executor 拉取</text>
+    <text x="1180" y="210" text-anchor="middle" font-size="11" fill="#546E7A">BRPOP</text>
+
+    <rect x="1080" y="240" width="200" height="80" rx="6" fill="#F3E5F5" stroke="#8E24AA" stroke-width="2"/>
+    <text x="1180" y="262" text-anchor="middle" font-size="11" fill="#4A148C" font-weight="700">长轮询 BRPOP</text>
+    <text x="1180" y="282" text-anchor="middle" font-size="11" fill="#4A148C" font-weight="700">按 hash 分片拉取</text>
+    <text x="1180" y="302" text-anchor="middle" font-size="10" fill="#546E7A">拉到任务</text>
+
+    <!-- Stage 6: Worker 执行 -->
+    <line x1="1430" y1="150" x2="1430" y2="650" stroke="#039BE5" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="1430" cy="150" r="12" fill="#039BE5"/>
+    <text x="1430" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#01579B">⑥ Worker 执行</text>
+    <text x="1430" y="210" text-anchor="middle" font-size="11" fill="#546E7A">隔离沙箱</text>
+
+    <rect x="1330" y="240" width="200" height="100" rx="6" fill="#E1F5FE" stroke="#039BE5" stroke-width="2"/>
+    <text x="1430" y="262" text-anchor="middle" font-size="11" fill="#01579B" font-weight="700">UPDATE RUNNING</text>
+    <text x="1430" y="282" text-anchor="middle" font-size="11" fill="#01579B" font-weight="700">隔离执行任务</text>
+    <text x="1430" y="302" text-anchor="middle" font-size="11" fill="#01579B" font-weight="700">超时控制 50s</text>
+    <text x="1430" y="322" text-anchor="middle" font-size="10" fill="#546E7A">业务耗时: 200ms+</text>
+
+    <!-- Stage 7: 结果回报 -->
+    <line x1="1650" y1="150" x2="1650" y2="650" stroke="#37474F" stroke-width="2" stroke-dasharray="4,4"/>
+    <circle cx="1650" cy="150" r="12" fill="#37474F"/>
+    <text x="1650" y="190" text-anchor="middle" font-size="14" font-weight="900" fill="#263238">⑦ 结果回报</text>
+    <text x="1650" y="210" text-anchor="middle" font-size="11" fill="#546E7A">写库 + 回调</text>
+
+    <rect x="1560" y="240" width="180" height="80" rx="6" fill="#ECEFF1" stroke="#37474F" stroke-width="2"/>
+    <text x="1650" y="262" text-anchor="middle" font-size="11" fill="#263238" font-weight="700">UPDATE SUCCESS</text>
+    <text x="1650" y="282" text-anchor="middle" font-size="11" fill="#263238" font-weight="700">Webhook 回调</text>
+    <text x="1650" y="302" text-anchor="middle" font-size="10" fill="#546E7A">5ms</text>
+  </g>
+
+  <!-- 阶段连线 (时间轴箭头) -->
+  <line x1="200" y1="150" x2="430" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="430" y1="150" x2="700" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="700" y1="150" x2="930" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="930" y1="150" x2="1180" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1180" y1="150" x2="1430" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1430" y1="150" x2="1650" y2="150" stroke="#37474F" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- 故障/降级路径 (虚线红色) -->
+  <g opacity="0.7">
+    <text x="350" y="450" font-size="11" fill="#E53935" font-weight="700">⚠ 故障路径</text>
+    <line x1="200" y1="470" x2="1650" y2="470" stroke="#E53935" stroke-width="2" stroke-dasharray="8,4"/>
+    <text x="350" y="495" font-size="10" fill="#B71C1C">Redis 不可用 → 降级到 DB 轮询</text>
+    <text x="350" y="513" font-size="10" fill="#B71C1C">Executor 宕机 → 任务滞留 DB, 重启后追跑</text>
+    <text x="350" y="531" font-size="10" fill="#B71C1C">执行超时 → 状态置 TIMEOUT, 触发告警</text>
+    <text x="350" y="549" font-size="10" fill="#B71C1C">失败 → 指数退避重试 (3 次) → 死信队列</text>
+  </g>
+
+  <!-- SLA 指标 -->
+  <g transform="translate(100, 580)">
+    <rect width="1600" height="100" rx="8" fill="#263238"/>
+    <text x="20" y="30" font-size="14" font-weight="900" fill="#FFB74D">SLA 指标</text>
+
+    <g transform="translate(20, 50)">
+      <text x="0" y="0" font-size="12" fill="white">API 延迟</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#42A5F5">P99 &lt; 50ms</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">实测 P50: 8ms</text>
+    </g>
+    <g transform="translate(220, 50)">
+      <text x="0" y="0" font-size="12" fill="white">触发吞吐</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#66BB6A">5000/s</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">峰值 8000/s</text>
+    </g>
+    <g transform="translate(420, 50)">
+      <text x="0" y="0" font-size="12" fill="white">可用性</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#FFB74D">99.99%</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">年停机 &lt; 52min</text>
+    </g>
+    <g transform="translate(620, 50)">
+      <text x="0" y="0" font-size="12" fill="white">重复执行率</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#EF5350">&lt; 0.0001%</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">三道幂等防线</text>
+    </g>
+    <g transform="translate(820, 50)">
+      <text x="0" y="0" font-size="12" fill="white">队列堆积</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#AB47BC">P99 &lt; 1000</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">告警阈值 10w</text>
+    </g>
+    <g transform="translate(1020, 50)">
+      <text x="0" y="0" font-size="12" fill="white">Leader 切换</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#26C6DA">&lt; 3s</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">RTO</text>
+    </g>
+    <g transform="translate(1220, 50)">
+      <text x="0" y="0" font-size="12" fill="white">错误率</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#FF7043">&lt; 0.5%</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">5min 窗口</text>
+    </g>
+    <g transform="translate(1420, 50)">
+      <text x="0" y="0" font-size="12" fill="white">降级时长</text>
+      <text x="0" y="20" font-size="18" font-weight="900" fill="#9CCC65">&lt; 5min</text>
+      <text x="0" y="38" font-size="10" fill="#B0BEC5">平均恢复时间</text>
+    </g>
+  </g>
+</svg>

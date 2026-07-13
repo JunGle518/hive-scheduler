@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" width="1600" height="1000" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+  <title>蜂巢 Hive Scheduler - 整体架构</title>
+
+  <defs>
+    <linearGradient id="grad-blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#42A5F5"/>
+      <stop offset="100%" stop-color="#1E88E5"/>
+    </linearGradient>
+    <linearGradient id="grad-orange" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFB74D"/>
+      <stop offset="100%" stop-color="#FF9800"/>
+    </linearGradient>
+    <linearGradient id="grad-green" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#66BB6A"/>
+      <stop offset="100%" stop-color="#43A047"/>
+    </linearGradient>
+    <linearGradient id="grad-red" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EF5350"/>
+      <stop offset="100%" stop-color="#E53935"/>
+    </linearGradient>
+    <linearGradient id="grad-grey" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ECEFF1"/>
+      <stop offset="100%" stop-color="#CFD8DC"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+            markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#546E7A"/>
+    </marker>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="3"/>
+      <feOffset dx="0" dy="2"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.3"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- 背景 -->
+  <rect width="1600" height="1000" fill="#FAFAFA"/>
+
+  <!-- 标题 -->
+  <text x="800" y="50" text-anchor="middle" font-size="32" font-weight="900" fill="#263238">
+    蜂巢分布式任务调度平台 · 整体架构
+  </text>
+  <text x="800" y="80" text-anchor="middle" font-size="14" fill="#78909C">
+    Hive Scheduler · Architecture Overview · v1.0
+  </text>
+
+  <!-- ========== 接入层 ========== -->
+  <g transform="translate(50, 120)">
+    <rect width="1500" height="120" rx="8" fill="url(#grad-blue)" filter="url(#shadow)"/>
+    <text x="20" y="30" fill="white" font-size="18" font-weight="700">接入层 (Edge Layer)</text>
+    <text x="20" y="50" fill="white" font-size="11" opacity="0.9">L7 负载均衡 / HTTPS / WAF</text>
+
+    <!-- 5 个接入组件 -->
+    <g transform="translate(80, 60)">
+      <rect width="220" height="40" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="14" fill="#1E88E5" font-weight="700">Web Console (Vue3)</text>
+    </g>
+    <g transform="translate(360, 60)">
+      <rect width="220" height="40" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="14" fill="#1E88E5" font-weight="700">REST API (Gin)</text>
+    </g>
+    <g transform="translate(640, 60)">
+      <rect width="220" height="40" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="14" fill="#1E88E5" font-weight="700">gRPC API</text>
+    </g>
+    <g transform="translate(920, 60)">
+      <rect width="220" height="40" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="14" fill="#1E88E5" font-weight="700">WebSocket (实时日志)</text>
+    </g>
+    <g transform="translate(1200, 60)">
+      <rect width="220" height="40" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="25" text-anchor="middle" font-size="14" fill="#1E88E5" font-weight="700">SDK (Java/Go/Py)</text>
+    </g>
+  </g>
+
+  <!-- 箭头: 接入 → 网关 -->
+  <line x1="800" y1="240" x2="800" y2="290" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="820" y="265" font-size="12" fill="#546E7A">HTTPS / gRPC</text>
+
+  <!-- ========== 网关层 ========== -->
+  <g transform="translate(50, 290)">
+    <rect width="1500" height="90" rx="8" fill="url(#grad-orange)" filter="url(#shadow)"/>
+    <text x="20" y="30" fill="white" font-size="18" font-weight="700">API Gateway · 限流 / 鉴权 / 熔断 / 灰度路由</text>
+
+    <g transform="translate(40, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">JWT 鉴权</text>
+    </g>
+    <g transform="translate(240, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">令牌桶限流</text>
+    </g>
+    <g transform="translate(440, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">熔断器</text>
+    </g>
+    <g transform="translate(640, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">降级开关</text>
+    </g>
+    <g transform="translate(840, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">灰度路由</text>
+    </g>
+    <g transform="translate(1040, 50)">
+      <rect width="180" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="90" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">审计日志</text>
+    </g>
+    <g transform="translate(1240, 50)">
+      <rect width="220" height="30" rx="4" fill="white" opacity="0.95"/>
+      <text x="110" y="20" text-anchor="middle" font-size="13" fill="#E65100" font-weight="700">Prometheus Metrics</text>
+    </g>
+  </g>
+
+  <!-- 箭头: 网关 → 核心服务 -->
+  <line x1="400" y1="380" x2="400" y2="430" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="800" y1="380" x2="800" y2="430" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1200" y1="380" x2="1200" y2="430" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ========== 核心服务层 ========== -->
+  <g transform="translate(50, 430)">
+    <rect width="1500" height="180" rx="8" fill="url(#grad-green)" filter="url(#shadow)"/>
+    <text x="20" y="30" fill="white" font-size="18" font-weight="700">核心服务层 (Core Layer)</text>
+
+    <!-- Scheduler -->
+    <g transform="translate(40, 50)">
+      <rect width="340" height="120" rx="6" fill="white" opacity="0.97"/>
+      <text x="170" y="25" text-anchor="middle" font-size="16" font-weight="900" fill="#1B5E20">Scheduler 集群</text>
+      <text x="170" y="42" text-anchor="middle" font-size="11" fill="#546E7A">3 节点 (1 Leader + 2 Follower)</text>
+      <line x1="20" y1="55" x2="320" y2="55" stroke="#CFD8DC"/>
+      <text x="30" y="75" font-size="12" fill="#263238">• 时间轮 (256 slots)</text>
+      <text x="30" y="92" font-size="12" fill="#263238">• 分片调度 (无锁竞争)</text>
+      <text x="30" y="109" font-size="12" fill="#263238">• Leader 选举 (Etcd)</text>
+      <text x="170" y="115" text-anchor="middle" font-size="10" fill="#1B5E20" font-weight="700">5000 任务/秒</text>
+    </g>
+
+    <!-- Executor -->
+    <g transform="translate(580, 50)">
+      <rect width="340" height="120" rx="6" fill="white" opacity="0.97"/>
+      <text x="170" y="25" text-anchor="middle" font-size="16" font-weight="900" fill="#1B5E20">Executor 集群</text>
+      <text x="170" y="42" text-anchor="middle" font-size="11" fill="#546E7A">N 节点 (无状态, HPA 弹性)</text>
+      <line x1="20" y1="55" x2="320" y2="55" stroke="#CFD8DC"/>
+      <text x="30" y="75" font-size="12" fill="#263238">• Worker Pool (CPU × 4)</text>
+      <text x="30" y="92" font-size="12" fill="#263238">• 隔离执行 (Cgroups)</text>
+      <text x="30" y="109" font-size="12" fill="#263238">• 多语言 (Java/Shell/Py)</text>
+      <text x="170" y="115" text-anchor="middle" font-size="10" fill="#1B5E20" font-weight="700">200 并发/节点</text>
+    </g>
+
+    <!-- Monitor -->
+    <g transform="translate(1120, 50)">
+      <rect width="340" height="120" rx="6" fill="white" opacity="0.97"/>
+      <text x="170" y="25" text-anchor="middle" font-size="16" font-weight="900" fill="#1B5E20">Monitor + Admin</text>
+      <text x="170" y="42" text-anchor="middle" font-size="11" fill="#546E7A">告警 / 指标 / 审计</text>
+      <line x1="20" y1="55" x2="320" y2="55" stroke="#CFD8DC"/>
+      <text x="30" y="75" font-size="12" fill="#263238">• Prometheus 指标</text>
+      <text x="30" y="92" font-size="12" fill="#263238">• 告警 (钉钉/飞书)</text>
+      <text x="30" y="109" font-size="12" fill="#263238">• 任务 CRUD / 权限</text>
+      <text x="170" y="115" text-anchor="middle" font-size="10" fill="#1B5E20" font-weight="700">3 副本高可用</text>
+    </g>
+
+    <!-- Scheduler ↔ Executor 内部连线 -->
+    <line x1="380" y1="110" x2="580" y2="110" stroke="#1B5E20" stroke-width="2" stroke-dasharray="4,4" marker-end="url(#arrow)"/>
+    <text x="480" y="105" text-anchor="middle" font-size="11" fill="#1B5E20" font-weight="700">gRPC 派发</text>
+  </g>
+
+  <!-- 箭头: 核心 → 基础设施 -->
+  <line x1="400" y1="610" x2="400" y2="660" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="800" y1="610" x2="800" y2="660" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="1200" y1="610" x2="1200" y2="660" stroke="#546E7A" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- ========== 基础设施层 ========== -->
+  <g transform="translate(50, 660)">
+    <rect width="1500" height="240" rx="8" fill="url(#grad-grey)" filter="url(#shadow)"/>
+    <text x="20" y="30" font-size="18" font-weight="700" fill="#263238">基础设施层 (Infra Layer)</text>
+
+    <!-- Etcd -->
+    <g transform="translate(40, 60)">
+      <ellipse cx="120" cy="60" rx="120" ry="55" fill="#FFE0B2" stroke="#FB8C00" stroke-width="2"/>
+      <text x="120" y="50" text-anchor="middle" font-size="16" font-weight="900" fill="#E65100">Etcd 集群</text>
+      <text x="120" y="68" text-anchor="middle" font-size="11" fill="#5D4037">3 节点 · Raft</text>
+      <text x="120" y="83" text-anchor="middle" font-size="10" fill="#5D4037">Leader 选举 / 配置中心</text>
+    </g>
+
+    <!-- MySQL -->
+    <g transform="translate(310, 60)">
+      <ellipse cx="120" cy="60" rx="120" ry="55" fill="#C8E6C9" stroke="#43A047" stroke-width="2"/>
+      <text x="120" y="50" text-anchor="middle" font-size="16" font-weight="900" fill="#1B5E20">MySQL 集群</text>
+      <text x="120" y="68" text-anchor="middle" font-size="11" fill="#1B5E20">主从 · 半同步</text>
+      <text x="120" y="83" text-anchor="middle" font-size="10" fill="#1B5E20">任务存储 / 执行历史</text>
+    </g>
+
+    <!-- Redis -->
+    <g transform="translate(580, 60)">
+      <ellipse cx="120" cy="60" rx="120" ry="55" fill="#FFCDD2" stroke="#E53935" stroke-width="2"/>
+      <text x="120" y="50" text-anchor="middle" font-size="16" font-weight="900" fill="#B71C1C">Redis 集群</text>
+      <text x="120" y="68" text-anchor="middle" font-size="11" fill="#B71C1C">16 分片 · Cluster</text>
+      <text x="120" y="83" text-anchor="middle" font-size="10" fill="#B71C1C">任务队列 / 分布式锁</text>
+    </g>
+
+    <!-- Prometheus -->
+    <g transform="translate(850, 60)">
+      <ellipse cx="120" cy="60" rx="120" ry="55" fill="#E1BEE7" stroke="#8E24AA" stroke-width="2"/>
+      <text x="120" y="50" text-anchor="middle" font-size="16" font-weight="900" fill="#4A148C">Prometheus</text>
+      <text x="120" y="68" text-anchor="middle" font-size="11" fill="#4A148C">时序数据库</text>
+      <text x="120" y="83" text-anchor="middle" font-size="10" fill="#4A148C">指标采集 / 告警</text>
+    </g>
+
+    <!-- Jaeger -->
+    <g transform="translate(1120, 60)">
+      <ellipse cx="120" cy="60" rx="120" ry="55" fill="#B3E5FC" stroke="#039BE5" stroke-width="2"/>
+      <text x="120" y="50" text-anchor="middle" font-size="16" font-weight="900" fill="#01579B">Jaeger + OTel</text>
+      <text x="120" y="68" text-anchor="middle" font-size="11" fill="#01579B">链路追踪</text>
+      <text x="120" y="83" text-anchor="middle" font-size="10" fill="#01579B">采样 10%</text>
+    </g>
+
+    <!-- Loki -->
+    <g transform="translate(40, 180)">
+      <rect width="320" height="50" rx="4" fill="#FFF3E0" stroke="#FF9800" stroke-width="2"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#E65100">Loki / ELK · 日志聚合</text>
+    </g>
+    <g transform="translate(380, 180)">
+      <rect width="320" height="50" rx="4" fill="#E8F5E9" stroke="#43A047" stroke-width="2"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#1B5E20">镜像仓库 (Harbor)</text>
+    </g>
+    <g transform="translate(720, 180)">
+      <rect width="320" height="50" rx="4" fill="#F3E5F5" stroke="#8E24AA" stroke-width="2"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#4A148C">KMS · 密钥管理</text>
+    </g>
+    <g transform="translate(1060, 180)">
+      <rect width="220" height="50" rx="4" fill="#FFEBEE" stroke="#E53935" stroke-width="2"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#B71C1C">告警通道</text>
+    </g>
+    <g transform="translate(1300, 180)">
+      <rect width="160" height="50" rx="4" fill="#E1F5FE" stroke="#039BE5" stroke-width="2"/>
+      <text x="20" y="30" font-size="14" font-weight="700" fill="#01579B">CDN</text>
+    </g>
+  </g>
+
+  <!-- 底部性能指标 -->
+  <g transform="translate(50, 920)">
+    <rect width="1500" height="60" rx="8" fill="#263238"/>
+    <text x="80" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">5000 任务/秒</text>
+    <text x="80" y="52" text-anchor="middle" font-size="10" fill="white">调度吞吐</text>
+
+    <text x="320" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">P99 &lt; 50ms</text>
+    <text x="320" y="52" text-anchor="middle" font-size="10" fill="white">API 延迟</text>
+
+    <text x="560" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">99.99%</text>
+    <text x="560" y="52" text-anchor="middle" font-size="10" fill="white">可用性</text>
+
+    <text x="800" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">3 道幂等</text>
+    <text x="800" y="52" text-anchor="middle" font-size="10" fill="white">重复执行防护</text>
+
+    <text x="1040" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">256 分片</text>
+    <text x="1040" y="52" text-anchor="middle" font-size="10" fill="white">时间轮</text>
+
+    <text x="1280" y="38" text-anchor="middle" font-size="20" font-weight="900" fill="#FFB74D">5 层防护</text>
+    <text x="1280" y="52" text-anchor="middle" font-size="10" fill="white">限流/熔断/降级</text>
+  </g>
+</svg>

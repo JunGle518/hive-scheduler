@@ -1,0 +1,46 @@
+# Hive Scheduler Prometheus Configuration
+# Used by docker-compose --profile monitoring
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: hive-scheduler
+
+scrape_configs:
+  # Gateway API
+  - job_name: 'hive-gateway'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['gateway:9090']
+        labels:
+          service: gateway
+
+  # Scheduler
+  - job_name: 'hive-scheduler'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['scheduler:9090']
+        labels:
+          service: scheduler
+
+  # Monitor
+  - job_name: 'hive-monitor'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['monitor:8080']
+        labels:
+          service: monitor
+
+  # Executor
+  - job_name: 'hive-executor'
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['executor:9090']
+        labels:
+          service: executor
+
+  # Prometheus self
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

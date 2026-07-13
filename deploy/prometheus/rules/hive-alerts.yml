@@ -1,0 +1,95 @@
+# ============================================
+# Hive Scheduler Prometheus Alert Rules
+# ============================================
+groups:
+  - name: hive.tasks
+    interval: 30s
+    rules:
+      - alert: HiveTaskFailureRateHigh
+        expr: |
+          (
+            rate(hive_tasks_failed_total[5m])
+            /
+            (rate(hive_tasks_total[5m]) + 0.001)
+          ) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          team: scheduler
+        annotations:
+          summary: "Task failure rate above 10% (5m window)"
+          description: |
+            Failure rate is {{ $value | humanizePercentage }} over the last 5 minutes.
+            Investigate recent failures: /executions?status=failed
+
+      - alert: HiveTaskFailureRateCritical
+        expr: |
+          (
+            rate(hive_tasks_failed_total[5m])
+            /
+            (rate(hive_tasks_total[5m]) + 0.001)
+          ) > 0.3
+        for: 2m
+        labels:
+          severity: critical
+          team: scheduler
+        annotations:
+          summary: "Task failure rate above 30% — possible outage"
+          description: "Immediate investigation required."
+
+      - alert: HiveDispatchDelayHigh
+        expr: histogram_quantile(0.99, rate(hive_dispatch_delay_seconds_bucket[5m])) > 5
+        for: 10m
+        labels:
+          severity: warning
+          team: scheduler
+        annotations:
+          summary: "P99 dispatch latency > 5s"
+          description: "Scheduler is lagging. P99 = {{ $value }}s."
+
+  - name: hive.executors
+    interval: 30s
+    rules:
+      - alert: HiveExecutorOverloaded
+        expr: hive_executor_load > 0.85
+        for: 10m
+        labels:
+          severity: warning
+          team: executor
+        annotations:
+          summary: "Executor {{ $labels.executor_id }} load > 85%"
+          description: "Current load = {{ $value | humanizePercentage }}. Consider scaling."
+
+      - alert: HiveExecutorUnhealthy
+        expr: hive_executor_health == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: executor
+        annotations:
+          summary: "Executor {{ $labels.executor_id }} unhealthy"
+          description: "Executor reported unhealthy for 2 minutes."
+
+  - name: hive.scheduler
+    interval: 30s
+    rules:
+      - alert: HiveNoLeader
+        expr: |
+          max(hive_scheduler_is_leader) == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: scheduler
+        annotations:
+          summary: "No scheduler is leader — scheduling halted"
+          description: "Check etcd lease and scheduler logs."
+
+      - alert: HiveSchedulerRestarting
+        expr: increase(hive_scheduler_restarts_total[15m]) > 3
+        for: 5m
+        labels:
+          severity: warning
+          team: scheduler
+        annotations:
+          summary: "Scheduler restarted {{ $value }} times in 15m"
+          description: "Possible crash loop. Inspect pod logs."

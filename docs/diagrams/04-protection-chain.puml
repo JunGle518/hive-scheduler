@@ -1,0 +1,72 @@
+@startuml 04-protection-chain
+!include hive-theme.puml
+
+title 蜂巢 — 限流 / 熔断 / 降级 防护链
+
+top to bottom direction
+
+' ====== 入口流量 ======
+cloud "客户端流量\n(60,000+ QPS)" as In
+
+' ====== 第一道：限流 ======
+rectangle "**第 1 道: 限流 (Rate Limiting)**\n=== \n算法: 令牌桶 (Redis Lua)\n维度: 租户/应用/用户/IP\n超限 → HTTP 429\n响应头: X-RateLimit-*" as RL #FFF3E0
+
+' ====== 第二道：业务熔断 ======
+rectangle "**第 2 道: 业务熔断 (Circuit Breaker)**\n=== \n对象: MySQL/Redis/Etcd/告警通道\n三态: Closed/Open/HalfOpen\n阈值: 10s 窗口, 错误率 > 50%\n异常 → 快速失败 + Fallback" as CB #FFEBEE
+
+' ====== 第三道：资源隔离 ======
+rectangle "**第 3 道: 资源隔离 (Bulkhead)**\n=== \n线程池隔离 (Hystrix 风格)\n连接池隔离 (DB/Redis)\n信号量隔离 (并发上限)\n目的: 限制爆炸半径" as BH #E8F5E9
+
+' ====== 第四道：业务处理 ======
+rectangle "**第 4 道: 业务处理**\n=== \nScheduler / Executor\n核心业务逻辑" as BIZ #E3F2FD
+
+' ====== 第五道：降级 ======
+rectangle "**第 5 道: 降级 (Degradation)**\n=== \n触发信号: CPU/错误率/队列深度\nP0 保: 任务触发/执行\nP1 保: 鉴权/限流\nP2-P5 可砍: 日志/告警/报表\n降级开关: config/degrade.yaml" as DG #F3E5F5
+
+' ====== 出口响应 ======
+cloud "出站响应" as Out
+
+' ====== 流向 ======
+In --> RL : "入站请求"
+RL --> CB : "通过 (pass)"
+RL ..> Out : "拒绝 (reject)\nHTTP 429"
+CB --> BH : "正常 (closed)"
+CB ..> BH : "熔断 (open)\nfallback"
+BH --> BIZ : "正常"
+BIZ --> DG : "正常返回"
+DG --> Out : "正常响应"
+DG ..> Out : "降级响应\n(砍功能, 保核心)"
+
+' ====== 监控横切 ======
+rectangle "可观测性\nPrometheus + Grafana" as OBS #ECEFF1
+OBS ..> RL : "采集 QPS/拒绝数"
+OBS ..> CB : "采集熔断状态/切换次数"
+OBS ..> DG : "采集降级开关状态"
+
+' ====== 注释 ======
+note right of RL
+  **令牌桶 vs 漏桶**
+  令牌桶: 支持突发
+  漏桶: 平滑输出
+  蜂巢选令牌桶 (用户友好)
+end note
+
+note right of CB
+  **熔断 vs 降级**
+  熔断: 下游故障时切断
+  降级: 自己扛不住时砍功能
+  顺序: 先熔断后降级
+end note
+
+note bottom of DG
+  **降级开关** (config/degrade.yaml)
+  ....
+  global: false
+  rules:
+    - feature: realtime_log
+      condition: cpu > 85%
+      action: fallback_to_db
+  ....
+end note
+
+@enduml

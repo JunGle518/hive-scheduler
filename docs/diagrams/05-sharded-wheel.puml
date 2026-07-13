@@ -1,0 +1,92 @@
+@startuml 05-sharded-wheel
+!include hive-theme.puml
+
+title 蜂巢 — Scheduler 内部: 256 分片时间轮
+
+top to bottom direction
+
+' ====== 任务注册 ======
+cloud "任务注册/更新" as Reg
+
+' ====== 内存索引 ======
+rectangle "内存索引\n(In-Memory Index)\n=== \n* 10w 任务元数据\n* 50MB 内存占用\n* 启动时全量加载\n* 变更走 Watch 增量更新" as Idx #E3F2FD
+
+' ====== 时间轮 ======
+package "时间轮 (Time Wheel)\n256 slots × 100ms tick" {
+    rectangle "slot 0"  as S0  #E8F5E9
+    rectangle "slot 1"  as S1  #FFF3E0
+    rectangle "slot 2"  as S2  #FFEBEE
+    rectangle "slot ..." as Sx  #ECEFF1
+    rectangle "slot 255" as S255 #E1F5FE
+}
+
+' ====== 分片调度器 ======
+rectangle "**分片调度器**\n256 个独立 goroutine\n每个 slot 一个\n无锁竞争" as Disp #FFF8E1
+
+' ====== 触发器 ======
+package "触发器 (Dispatcher)" {
+    rectangle "1. Etcd 加锁\nTTL=10s" as D1
+    rectangle "2. DB INSERT\nUNIQUE 约束" as D2
+    rectangle "3. Redis LPUSH\n16 分片队列" as D3
+}
+
+' ====== Redis 分片队列 ======
+package "Redis 任务队列 (16 分片)" {
+    queue "shard 0"  as Q0
+    queue "shard 1"  as Q1
+    queue "shard ..." as Qx
+    queue "shard 15" as Q15
+}
+
+' ====== Executor 集群 ======
+package "Executor 集群 (Pull 模型)" {
+    rectangle "Executor-A\n(拉 shard 0,4,8,12)" as EA
+    rectangle "Executor-B\n(拉 shard 1,5,9,13)" as EB
+    rectangle "Executor-C\n(拉 shard 2,6,10,14)" as EC
+    rectangle "Executor-D\n(拉 shard 3,7,11,15)" as ED
+}
+
+' ====== 关系 ======
+Reg --> Idx : "新增/更新/删除\n(走 API Gateway)"
+
+Idx --> S0  : "hash(task_id) % 256\n= slot idx"
+Idx --> S1
+Idx --> S2
+Idx --> Sx
+Idx --> S255
+
+S0   --> Disp : "tick = 100ms\n触发 goroutine"
+S1   --> Disp
+S2   --> Disp
+S255 --> Disp
+
+Disp --> D1 : "触发候选任务"
+D1 --> D2 : "抢锁成功"
+D2 --> D3 : "插入实例"
+
+D3 --> Q0  : "LPUSH\n{instance_id}"
+D3 --> Q1
+D3 --> Qx
+D3 --> Q15
+
+Q0  --> EA : "BRPOP"
+Q1  --> EB
+Qx  --> EC
+Q15 --> ED
+
+' ====== 注释 ======
+note right of Idx
+  **为什么内存索引?**
+  * 查询 P99 < 5ms
+  * DB 兜底深度查询
+  * 启动加载 < 2s
+end note
+
+note bottom of Disp
+  **为什么 256 slots?**
+  * 2^8 = 位运算快
+  * 256 goroutine < 2MB
+  * 负载均衡标准差 < 5%
+end note
+
+@enduml

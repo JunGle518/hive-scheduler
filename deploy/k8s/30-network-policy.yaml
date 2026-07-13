@@ -1,0 +1,60 @@
+# NetworkPolicy restricting pod-to-pod traffic to expected paths.
+# Default-deny with explicit allow rules.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hive-default-deny
+  namespace: hive-scheduler
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# Gateway can receive from anywhere
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hive-gateway-ingress
+  namespace: hive-scheduler
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: hive-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: 8080
+        - port: 9090
+---
+# All pods can talk to MySQL, Redis, Etcd
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hive-egress-deps
+  namespace: hive-scheduler
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {}
+      ports:
+        - port: 3306
+        - port: 6379
+        - port: 2379
+    # Allow DNS
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+    # Allow Prometheus scraping
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - port: 9090
