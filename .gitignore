@@ -60,6 +60,11 @@ web/pnpm-error.log*
 /tmp/gen_hash.go
 /tmp/remove_*.py
 
+# ---- Release artifacts (built locally, attached to GitHub Releases) ----
+release-artifacts/
+hive-scheduler-*-linux-amd64.tar.gz
+hive-scheduler-*-linux-amd64.tar.gz.sha256
+
 # ---- Docker ----
 docker-compose.override.yml
 
