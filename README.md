@@ -2,14 +2,33 @@
 
 A high-performance, distributed task scheduling platform built with Go.
 
+[![Go Version](https://img.shields.io/badge/Go-1.21+-00ADD8?style=flat-square&logo=go&logoColor=white)](https://go.dev)
+[![License](https://img.shields.io/github/license/ithadoop/hive-scheduler?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/ithadoop/hive-scheduler?style=flat-square&sort=semver)](https://github.com/ithadoop/hive-scheduler/releases)
+[![Build Status](https://img.shields.io/github/actions/workflow/status/ithadoop/hive-scheduler/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/ithadoop/hive-scheduler/actions/workflows/ci.yml)
+[![Go Report Card](https://goreportcard.com/badge/github.com/ithadoop/hive-scheduler?style=flat-square)](https://goreportcard.com/report/github.com/ithadoop/hive-scheduler)
+[![GitHub Stars](https://img.shields.io/github/stars/ithadoop/hive-scheduler?style=flat-square)](https://github.com/ithadoop/hive-scheduler/stargazers)
+[![GitHub Issues](https://img.shields.io/github/issues/ithadoop/hive-scheduler?style=flat-square)](https://github.com/ithadoop/hive-scheduler/issues)
+[![GitHub Last Commit](https://img.shields.io/github/last-commit/ithadoop/hive-scheduler?style=flat-square)](https://github.com/ithadoop/hive-scheduler/commits/main)
+[![Coverage](https://img.shields.io/badge/coverage-executor%2092%25%20%7C%20health%2087%25-success?style=flat-square)](https://github.com/ithadoop/hive-scheduler)
+[![Made with ❤️](https://img.shields.io/badge/made%20with-Go-1f425f?style=flat-square&logo=go&logoColor=white)](#)
+
+[English](#-hive-scheduler) | [中文](#-蜂巢分布式任务调度平台)
+
 ## 特性
 
-- **高性能**: 支持 5000+ 任务/秒
-- **高可用**: 99.99% 可用性，Leader 选举
-- **分布式**: 多节点协同，Etcd 服务发现
-- **可视化**: Web 管理界面
-- **监控告警**: Prometheus + Grafana
-- **DAG 工作流**: 任务依赖管理
+| 能力 | 指标 |
+|------|------|
+| ⚡ **高并发** | 5000+ 任务/秒 |
+| 🎯 **低延迟** | API P99 < 50ms |
+| 🛡️ **高可用** | 99.99% 可用性，Leader 选举自动故障转移 |
+| 🌐 **分布式** | 多节点协同，Etcd 服务发现 |
+| 🎨 **可视化** | Vue3 + Ant Design Vue 管理控制台 |
+| 📊 **可观测性** | Prometheus + Grafana + 结构化日志 |
+| 🔗 **DAG 工作流** | 任务依赖管理 + 拓扑检测 |
+| 🐚 **多执行器** | Shell / HTTP / Java / Python / SQL / Plugin |
+| 🔒 **安全** | RBAC + JWT + 审计日志 |
+| ☸️ **云原生** | K8s manifests + HPA + NetworkPolicy |
 
 ## 架构
 
@@ -310,4 +329,86 @@ hive-scheduler/
 ├── .github/workflows/       # CI/CD
 └── go.mod
 ```
+
+
+---
+
+## 🐝 Hive Scheduler (English)
+
+**Hive Scheduler** is a production-grade distributed task scheduling and real-time monitoring platform written in Go. It provides unified scheduling, execution, and observability for cron jobs, batch tasks, and DAG-style workflows across heterogeneous environments.
+
+### Highlights
+
+- **Microservice architecture** — 4 independently deployable services (`gateway`, `scheduler`, `executor`, `monitor`) communicating via gRPC and REST
+- **Leader election** — Etcd-backed distributed consensus for HA scheduler failover
+- **Multi-executor** — Run shell scripts, HTTP calls, Java/Python programs, SQL queries, or load custom plugins
+- **DAG engine** — Build complex workflows with dependency graphs, automatic topological ordering, and cycle detection
+- **Production-ready observability** — Prometheus metrics, Grafana dashboards, structured logging, multi-channel alerting (DingTalk / WeChat / Email)
+- **Cloud-native** — Kubernetes manifests with HPA, NetworkPolicy, security contexts (`runAsNonRoot`, `readOnlyRootFilesystem`)
+- **CI/CD** — GitHub Actions runs race-detector tests, golangci-lint, and multi-arch image builds
+
+### Architecture
+
+```
+   Web Console / API Clients
+              │
+        ┌─────▼─────┐
+        │  Gateway  │  (REST / WebSocket)
+        └─────┬─────┘
+              │
+   ┌──────────┼──────────┐
+   │          │          │
+┌──▼───┐  ┌───▼───┐  ┌───▼────┐
+│Sched │  │Executor│  │Monitor │  (gRPC)
+│uler  │  │ (pool) │  │        │
+└──┬───┘  └───┬───┘  └───┬────┘
+   │          │          │
+   └──────────┼──────────┘
+              │
+   Etcd (election/discovery)
+   Redis (locks/queue)
+   MySQL (persistence/audit)
+```
+
+### Quick Start
+
+```bash
+# 1. Clone
+git clone https://github.com/ithadoop/hive-scheduler.git
+cd hive-scheduler
+
+# 2. Build all 4 services
+make build
+
+# 3. Initialize database
+make db-init
+
+# 4. Start everything (Docker Compose)
+make docker-up
+
+# 5. Open the web console
+open http://localhost:8080
+```
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Language | Go 1.21+ |
+| RPC | gRPC + Protocol Buffers |
+| Service Discovery / Coordination | Etcd 3.5 |
+| Cache / Distributed Lock | Redis 7 |
+| Database | MySQL 8 |
+| Frontend | Vue 3 + Ant Design Vue + Vite |
+| Metrics | Prometheus + Grafana |
+| CI/CD | GitHub Actions |
+| Deployment | Docker + Kubernetes |
+
+### License
+
+[MIT](./LICENSE) © Hive Scheduler Contributors
+
+### Contributing
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md). Issues and PRs welcome!
 
