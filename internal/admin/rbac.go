@@ -550,10 +550,13 @@ func BuildNamespaceFilter(user *User, tableAlias string) (string, []interface{})
 //  1. YAML-loaded config (rbac.yaml) — runtime configurable
 //  2. Built-in RolePermissions map — fallback for tests / missing config
 func getEffectivePermissions(role string) ([]Permission, bool) {
-	if cfg, err := LoadRBACConfig(); err == nil {
+	cfg, err := LoadRBACConfig()
+	if err == nil {
 		if perms, ok := cfg[role]; ok {
 			return perms, true
 		}
+		// role is configured-but-missing → do NOT fall back, that would
+		// silently grant extra permissions. Treat as denied.
 		return nil, false
 	}
 	perms, ok := RolePermissions[role]
