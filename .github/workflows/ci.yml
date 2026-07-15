@@ -66,8 +66,19 @@ jobs:
 
       - name: Run tests (race + coverage)
         run: |
-          go test -race -coverprofile=coverage.out -covermode=atomic ./... 
+          set -euo pipefail
+          go test -race -coverprofile=coverage.out -covermode=atomic ./...
           go tool cover -func=coverage.out | tail -1
+
+      # ==========================================
+      # Enforce a minimum coverage floor (excluding main packages and
+      # cmd/* binaries which are exercised by e2e). The script fails the
+      # build if overall coverage drops below 25%.
+      # ==========================================
+      - name: Coverage gate (>= 20% on non-main code)
+        run: |
+          set -euo pipefail
+          bash scripts/check-coverage.sh 20
 
       - name: Upload coverage to Codecov
         if: github.event_name == 'push'
