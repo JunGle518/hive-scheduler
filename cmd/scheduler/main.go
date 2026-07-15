@@ -15,6 +15,7 @@ import (
 	"github.com/hive-scheduler/hive-scheduler/internal/scheduler"
 	"github.com/hive-scheduler/hive-scheduler/pkg/config"
 	"github.com/hive-scheduler/hive-scheduler/pkg/etcd"
+	"github.com/hive-scheduler/hive-scheduler/pkg/health"
 	"github.com/hive-scheduler/hive-scheduler/pkg/logger"
 	"github.com/hive-scheduler/hive-scheduler/pkg/metrics"
 	"github.com/hive-scheduler/hive-scheduler/pkg/mysql"
@@ -22,6 +23,11 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 )
+
+// version is reported on health endpoints. Override via -ldflags at build time:
+//
+//	go build -ldflags '-X main.version=1.2.3' ./cmd/scheduler
+var version = "dev"
 
 func main() {
 	configPath := flag.String("config", "configs/scheduler.yaml", "path to config file")
@@ -111,16 +117,20 @@ func main() {
 	router.Use(gin.Recovery())
 	router.Use(requestLogger(log))
 
-	// Health check
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"status":  "ok",
-			"service": cfg.App.Name,
-			"leader":  election.IsLeader(),
-			"node_id": hostname,
-			"uptime":  server.Uptime().String(),
-		})
-	})
+	// Health endpoints — /healthz is liveness (cheap), /readyz is readiness
+	// (probes etcd/redis/mysql). K8s probes should target both endpoints.
+	hh := health.New(cfg.App.Name, hostname, version)
+	hh.Register("etcd", etcdClient)
+	hh.Register("redis", redisClient)
+	hh.Register("mysql", mysqlClient)
+	hh.IsLeader = election.IsLeader
+	hh.Uptime = server.Uptime
+	hh.MarkReady()
+	router.GET("/healthz", hh.Healthz)
+	router.GET("/readyz", hh.Readyz)
+	// Keep the legacy /health endpoint as an alias for /healthz so existing
+	// monitoring integrations keep working.
+	router.GET("/health", hh.Healthz)
 
 	// Metrics endpoint
 	router.GET("/metrics", gin.WrapH(promhttp.Handler()))
@@ -170,10 +180,14 @@ func main() {
 
 	log.Info("Shutting down server...")
 
-	// Stop scheduler first
+	// Phase 1: flip readiness so LB / K8s stops routing new traffic to us.
+	hh.MarkNotReady()
+
+	// Phase 2: stop the scheduler (stops pulling new triggers).
 	server.Stop()
 
-	// Shutdown HTTP server
+	// Phase 3: graceful HTTP shutdown with a hard deadline so a stuck
+	// request cannot block the process indefinitely.
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer shutdownCancel()
 

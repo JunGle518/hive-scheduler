@@ -76,6 +76,9 @@ func main() {
 		ExecutionHandler: executionHandler,
 		MetricsHandler:   metricsHandler,
 		JWTSecret:        jwtSecret,
+		DB:               db,
+		ServiceName:      appName,
+		NodeID:           hostnameOrLocal(),
 	}
 
 	// Create router
@@ -186,4 +189,13 @@ func initDB() (*sqlx.DB, error) {
 	db.SetMaxIdleConns(viper.GetInt("database.max_idle_conns"))
 
 	return db, nil
+}
+
+// hostnameOrLocal returns os.Hostname() with a graceful fallback to a
+// constant so /healthz never fails because of a hostname error.
+func hostnameOrLocal() string {
+	if h, err := os.Hostname(); err == nil && h != "" {
+		return h
+	}
+	return "gateway-local"
 }

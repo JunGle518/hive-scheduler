@@ -99,6 +99,8 @@ func (s *ExecutorServer) Stop() {
 func (s *ExecutorServer) Stats() Stats {
 	poolStats := s.pool.Stats()
 	load := 0
+	// pool.workers is populated by (*WorkerPool).Start; before Start (or if
+	// Start never ran) the map is empty and we must skip the division.
 	if len(s.pool.workers) > 0 {
 		load = (poolStats.ActiveWorkers * 100) / len(s.pool.workers)
 	}
@@ -106,6 +108,30 @@ func (s *ExecutorServer) Stats() Stats {
 		RunningTasks: poolStats.ActiveWorkers,
 		Load:         load,
 		Uptime:       time.Since(s.startTime),
+	}
+}
+
+// HealthHandler serves the executor's /health endpoint. It is intentionally
+// separate from pkg/health.Handler (used for /healthz and /readyz); this one
+// exposes operational stats (running tasks, load, uptime) useful for
+// dashboards and lightweight monitoring that does not need Kubernetes-grade
+// liveness semantics.
+//
+// `service` is the human-readable service name reported in the JSON body
+// (usually cfg.App.Name). Pass "executor" or similar when not wiring the
+// full config stack.
+func (s *ExecutorServer) HealthHandler(service string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		stats := s.Stats()
+		c.JSON(http.StatusOK, gin.H{
+			"status":      "ok",
+			"service":     service,
+			"executor_id": s.id,
+			"hostname":    s.hostname,
+			"tasks":       stats.RunningTasks,
+			"load":        stats.Load,
+			"uptime":      stats.Uptime.String(),
+		})
 	}
 }
 

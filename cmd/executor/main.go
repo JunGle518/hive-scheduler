@@ -14,11 +14,17 @@ import (
 	"github.com/hive-scheduler/hive-scheduler/internal/executor"
 	"github.com/hive-scheduler/hive-scheduler/pkg/config"
 	"github.com/hive-scheduler/hive-scheduler/pkg/etcd"
+	"github.com/hive-scheduler/hive-scheduler/pkg/health"
 	"github.com/hive-scheduler/hive-scheduler/pkg/logger"
 	"github.com/hive-scheduler/hive-scheduler/pkg/redis"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
 )
+
+// executorVersion is reported on health endpoints. Override via -ldflags:
+//
+//	go build -ldflags '-X main.executorVersion=1.2.3' ./cmd/executor
+var executorVersion = "dev"
 
 func main() {
 	configPath := flag.String("config", "configs/executor.yaml", "path to config file")
@@ -86,19 +92,15 @@ func main() {
 	router.Use(gin.Recovery())
 	router.Use(requestLogger(log))
 
-	// Health check
-	router.GET("/health", func(c *gin.Context) {
-		stats := server.Stats()
-		c.JSON(http.StatusOK, gin.H{
-			"status":      "ok",
-			"service":     cfg.App.Name,
-			"executor_id": executorID,
-			"hostname":    hostname,
-			"tasks":       stats.RunningTasks,
-			"load":        stats.Load,
-			"uptime":      stats.Uptime.String(),
-		})
-	})
+	// Health endpoints — /healthz is liveness (cheap), /readyz is readiness
+	// (probes etcd/redis). K8s probes should target both endpoints.
+	hh := health.New(cfg.App.Name, hostname, executorVersion)
+	hh.Register("etcd", etcdClient)
+	hh.Register("redis", redisClient)
+	hh.MarkReady()
+	router.GET("/healthz", hh.Healthz)
+	router.GET("/readyz", hh.Readyz)
+	router.GET("/health", server.HealthHandler(cfg.App.Name))
 
 	// Metrics endpoint
 	router.GET("/metrics", gin.WrapH(promhttp.Handler()))
@@ -132,10 +134,14 @@ func main() {
 
 	log.Info("Shutting down executor...")
 
-	// Stop executor first
+	// Phase 1: drain — stop accepting new tasks from the scheduler.
+	hh.MarkNotReady()
+
+	// Phase 2: stop the executor (waits for in-flight tasks up to its
+	// configured timeout).
 	server.Stop()
 
-	// Shutdown HTTP server
+	// Phase 3: graceful HTTP shutdown.
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer shutdownCancel()
 
