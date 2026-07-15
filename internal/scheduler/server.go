@@ -189,6 +189,7 @@ func (s *Server) ListTasks(c *gin.Context) {
 // CreateTask creates a new task
 func (s *Server) CreateTask(c *gin.Context) {
 	var req struct {
+		NamespaceID    int64  `json:"namespace_id"`
 		Name           string `json:"name" binding:"required"`
 		TaskType       string `json:"task_type" binding:"required"`
 		CronExpression string `json:"cron_expression"`
@@ -198,6 +199,14 @@ func (s *Server) CreateTask(c *gin.Context) {
 		Description    string `json:"description"`
 		ScheduleType   string `json:"schedule_type"`
 		RetryPolicy    string `json:"retry_policy"`
+	}
+
+	if req.NamespaceID == 0 {
+		req.NamespaceID = 1
+	}
+	createdBy := c.GetString("username")
+	if createdBy == "" {
+		createdBy = "perf-test"
 	}
 
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -217,6 +226,7 @@ func (s *Server) CreateTask(c *gin.Context) {
 	}
 
 	task := &Task{
+		NamespaceID:    req.NamespaceID,
 		Name:           req.Name,
 		TaskType:       req.TaskType,
 		CronExpression: req.CronExpression,
@@ -229,14 +239,15 @@ func (s *Server) CreateTask(c *gin.Context) {
 		NextRunTime:    nextRun,
 		Status:         TaskStatusNormal,
 		Enabled:        true,
+		CreatedBy:      createdBy,
 		CreatedAt:      time.Now(),
 		UpdatedAt:      time.Now(),
 	}
 
 	query := `
-		INSERT INTO hive_task (name, task_type, cron_expression, config, timeout, priority,
-		                       description, schedule_type, retry_policy, next_run_time, status, enabled, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO hive_task (namespace_id, name, task_type, cron_expression, config, timeout, priority,
+		                       description, schedule_type, retry_policy, next_run_time, status, enabled, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	result, err := s.mysql.ExecContext(c.Request.Context(), query,
