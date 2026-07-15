@@ -70,3 +70,14 @@ docker-compose.override.yml
 
 # ---- CI/CD ----
 # (Don't ignore .github/workflows since that's where the pipeline lives)
+
+# ---- Perf / load test artifacts ----
+# vegeta reports, baseline binaries, and the targets.txt the perf stack
+# emits locally. We do NOT want these committed; reproduce them via
+# scripts/perf/ + docs/PERF_REPORT.md.
+docs/perf/results/
+scripts/perf/targets.txt
+scripts/perf/execute_targets.txt
+scripts/perf/execute_body.json
+scripts/perf/*.bin
+scripts/perf/results/

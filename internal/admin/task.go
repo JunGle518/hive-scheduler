@@ -48,14 +48,18 @@ type Task struct {
 
 // CreateTask handles POST /api/v1/tasks
 func (h *TaskHandler) CreateTask(c *gin.Context) {
+	// Bug fix 2026-07-15: JSON-string fields (schedule_type, config, target_labels,
+	// retry_policy) were binding:"required" but the DB columns are JSON type which
+	// refuse NULL. Drop the required tag and default missing/empty values to "{}"
+	// so a minimal POST body (name + task_type + namespace_id) succeeds.
 	var req struct {
 		NamespaceID    int64  `json:"namespace_id" binding:"required"`
 		Name           string `json:"name" binding:"required"`
 		Description    string `json:"description"`
 		TaskType       string `json:"task_type" binding:"required"`
 		CronExpression string `json:"cron_expression"`
-		ScheduleType   string `json:"schedule_type" binding:"required"`
-		Config         string `json:"config" binding:"required"`
+		ScheduleType   string `json:"schedule_type"`
+		Config         string `json:"config"`
 		TargetLabels   string `json:"target_labels"`
 		RetryPolicy    string `json:"retry_policy"`
 		Timeout        int    `json:"timeout"`
@@ -69,14 +73,28 @@ func (h *TaskHandler) CreateTask(c *gin.Context) {
 		return
 	}
 
+	// Default empty JSON-string fields to "{}" so the DB JSON columns accept them.
+	if req.ScheduleType == "" {
+		req.ScheduleType = "manual"
+	}
+	if req.Config == "" {
+		req.Config = "{}"
+	}
+	if req.TargetLabels == "" {
+		req.TargetLabels = "{}"
+	}
+	if req.RetryPolicy == "" {
+		req.RetryPolicy = "{}"
+	}
+
 	createdBy := c.GetString("username")
 	if createdBy == "" {
 		createdBy = "system"
 	}
 
 	query := `
-		INSERT INTO hive_task (namespace_id, name, description, task_type, cron_expression, 
-			schedule_type, config, target_labels, retry_policy, timeout, max_instances, 
+		INSERT INTO hive_task (namespace_id, name, description, task_type, cron_expression,
+			schedule_type, config, target_labels, retry_policy, timeout, max_instances,
 			priority, enabled, status, created_by)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'NORMAL', ?)
 	`
@@ -246,7 +264,11 @@ func (h *TaskHandler) ListTasks(c *gin.Context) {
 	}
 	offset := (page - 1) * pageSize
 
-	query := "SELECT * FROM hive_task WHERE 1=1"
+	// Bug fix 2026-07-15: replaced SELECT * with explicit column list + COALESCE
+	// to handle rows with NULL JSON-string fields. Previously a NULL target_labels
+	// would cause "sql: Scan error ... converting NULL to string is unsupported"
+	// and the whole GET /api/v1/tasks would return 500.
+	query := "SELECT id, namespace_id, name, description, task_type, cron_expression, schedule_type, COALESCE(config,'{}') AS config, COALESCE(target_labels,'{}') AS target_labels, COALESCE(retry_policy,'{}') AS retry_policy, timeout, max_instances, priority, enabled, status, next_run_time, last_run_time, COALESCE(created_by,'system') AS created_by, created_at, updated_at, version FROM hive_task WHERE 1=1"
 	countQuery := "SELECT COUNT(*) FROM hive_task WHERE 1=1"
 	args := []interface{}{}
 
@@ -390,8 +412,10 @@ func (h *TaskHandler) ResumeTask(c *gin.Context) {
 
 // getTaskByID retrieves a task by its ID
 func (h *TaskHandler) getTaskByID(id int64) (*Task, error) {
+	// Bug fix 2026-07-15: explicit columns + COALESCE so NULL JSON fields
+	// don't break the scan (see ListTasks).
 	var task Task
-	err := h.db.Get(&task, "SELECT * FROM hive_task WHERE id = ?", id)
+	err := h.db.Get(&task, "SELECT id, namespace_id, name, description, task_type, cron_expression, schedule_type, COALESCE(config,'{}') AS config, COALESCE(target_labels,'{}') AS target_labels, COALESCE(retry_policy,'{}') AS retry_policy, timeout, max_instances, priority, enabled, status, next_run_time, last_run_time, COALESCE(created_by,'system') AS created_by, created_at, updated_at, version FROM hive_task WHERE id = ?", id)
 	if err != nil {
 		return nil, err
 	}
