@@ -32,6 +32,7 @@ type Server struct {
 	dagScheduler *dag.DAGScheduler
 	stopCh       chan struct{}
 	wg           sync.WaitGroup
+	stopOnce     sync.Once
 	mu           sync.RWMutex
 }
 
@@ -74,12 +75,15 @@ func (s *Server) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop stops the scheduler server
+// Stop stops the scheduler server. Safe to call multiple times; the
+// second and subsequent calls are no-ops.
 func (s *Server) Stop() {
-	s.logger.Info("Stopping scheduler server")
-	close(s.stopCh)
-	s.wg.Wait()
-	s.logger.Info("Scheduler server stopped")
+	s.stopOnce.Do(func() {
+		s.logger.Info("Stopping scheduler server")
+		close(s.stopCh)
+		s.wg.Wait()
+		s.logger.Info("Scheduler server stopped")
+	})
 }
 
 // Uptime returns the server uptime
@@ -236,9 +240,9 @@ func (s *Server) CreateTask(c *gin.Context) {
 	`
 
 	result, err := s.mysql.ExecContext(c.Request.Context(), query,
-		task.Name, task.TaskType, task.CronExpression, task.Config, task.Timeout, task.Priority,
+		task.NamespaceID, task.Name, task.TaskType, task.CronExpression, task.Config, task.Timeout, task.Priority,
 		task.Description, task.ScheduleType, task.RetryPolicy, task.NextRunTime, task.Status, task.Enabled,
-		task.CreatedAt, task.UpdatedAt)
+		task.CreatedBy, task.CreatedAt, task.UpdatedAt)
 
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
