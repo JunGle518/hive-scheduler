@@ -74,8 +74,8 @@ func main() {
 	// 注册默认告警规则
 	registerDefaultAlertRules(alertMgr)
 
-	// 创建监控服务
-	monitorServer := monitor.NewMonitorServer(alertMgr)
+	// 创建监控服务 (use configured port so it aligns with healthcheck + port mapping)
+	monitorServer := monitor.NewMonitorServer(alertMgr).WithPort(cfg.App.Port)
 
 	// 创建context
 	ctx, cancel := context.WithCancel(context.Background())

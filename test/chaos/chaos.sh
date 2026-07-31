@@ -21,6 +21,10 @@ COMPOSE_FILE="${ROOT}/docker-compose.yml"
 PROJECT="${COMPOSE_PROJECT_NAME:-hive}"
 GATEWAY_URL="${HIVE_GATEWAY_URL:-http://127.0.0.1:8085}"
 SCHEDULER_URL="${HIVE_SCHEDULER_URL:-http://127.0.0.1:8080}"
+# Optional: explicit container names (when stack is started with `docker run`
+# instead of `docker compose`). If unset, chaos.sh falls back to `docker compose ps`.
+SCHEDULER_CONTAINER="${SCHEDULER_CONTAINER:-}"
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-}"
 LEADER_WAIT_SECONDS="${LEADER_WAIT_SECONDS:-30}"
 RECOVERY_WAIT_SECONDS="${RECOVERY_WAIT_SECONDS:-15}"
 
@@ -65,7 +69,20 @@ wait_url_503() {
 }
 
 find_scheduler_pids() {
-    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" ps -q scheduler 2>/dev/null || true
+    if [[ -n "$SCHEDULER_CONTAINER" ]]; then
+        # Explicit container name (e.g. hive-scheduler) → use docker inspect
+        docker ps -q --filter "name=^${SCHEDULER_CONTAINER}$" 2>/dev/null || true
+    else
+        docker compose -p "$PROJECT" -f "$COMPOSE_FILE" ps -q scheduler 2>/dev/null || true
+    fi
+}
+
+find_mysql_container() {
+    if [[ -n "$MYSQL_CONTAINER" ]]; then
+        echo "$MYSQL_CONTAINER"
+    else
+        docker compose -p "$PROJECT" -f "$COMPOSE_FILE" ps -q mysql 2>/dev/null
+    fi
 }
 
 # -------------------------------------------------------------
@@ -108,7 +125,13 @@ scenario_leader_kill() {
 # -------------------------------------------------------------
 scenario_db_bounce() {
     yellow "[chaos] db-bounce: restarting MySQL"
-    docker compose -p "$PROJECT" -f "$COMPOSE_FILE" restart mysql >/dev/null
+    local mysql_cid
+    mysql_cid=$(find_mysql_container)
+    if [[ -z "$mysql_cid" ]]; then
+        red "  no mysql container found; skipping"
+        return
+    fi
+    docker restart "$mysql_cid" >/dev/null
     sleep 2
 
     if wait_url_200 "$GATEWAY_URL/readyz"; then

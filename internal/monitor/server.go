@@ -33,6 +33,7 @@ type MonitorServer struct {
 	alertMgr *scheduler.AlertManager
 	trace    *Tracer
 	server   *http.Server
+	port     int
 }
 
 // NewMonitorServer 创建监控服务
@@ -44,6 +45,12 @@ func NewMonitorServer(alertMgr *scheduler.AlertManager) *MonitorServer {
 	}
 }
 
+// WithPort sets the listen port. Default 8083 (legacy) is overridden when set.
+func (s *MonitorServer) WithPort(port int) *MonitorServer {
+	s.port = port
+	return s
+}
+
 // Start 启动监控服务
 func (s *MonitorServer) Start(ctx context.Context) error {
 	// 注册 Gin 路由
@@ -51,8 +58,9 @@ func (s *MonitorServer) Start(ctx context.Context) error {
 	r := gin.New()
 	r.Use(gin.Recovery())
 
-	// 健康检查
+	// 健康检查 (/health alias + /healthz for docker/k8s probes)
 	r.GET("/health", s.HealthHandler)
+	r.GET("/healthz", s.HealthHandler)
 
 	// Prometheus 指标端点
 	r.GET("/metrics", s.MetricsHandler())
@@ -63,7 +71,11 @@ func (s *MonitorServer) Start(ctx context.Context) error {
 	// 启动告警检查goroutine
 	go s.checkAlerts(ctx)
 
-	addr := fmt.Sprintf(":8083")
+	port := s.port
+	if port == 0 {
+		port = 8083 // legacy default
+	}
+	addr := fmt.Sprintf(":%d", port)
 	s.server = &http.Server{
 		Addr:    addr,
 		Handler: r,
