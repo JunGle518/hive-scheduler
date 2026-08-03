@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] — 2026-08-03
+
 ### Added
 - `GET /healthz` and `GET /readyz` endpoints on all four services, with
   dependency probing (etcd / mysql / redis). `/health` kept as alias.
@@ -59,5 +61,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prometheus metrics + Grafana dashboards + alert rules.
 - K8s manifests in `deploy/k8s`.
 
-[Unreleased]: https://github.com/hive-scheduler/hive-scheduler/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/hive-scheduler/hive-scheduler/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/hive-scheduler/hive-scheduler/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/hive-scheduler/hive-scheduler/releases/tag/v0.1.0
