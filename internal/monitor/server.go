@@ -201,5 +201,8 @@ func (s *Span) End() {
 
 // Duration 获取span持续时间
 func (s *Span) Duration() time.Duration {
+	if s.endTime.IsZero() {
+		return 0
+	}
 	return s.endTime.Sub(s.startTime)
 }
